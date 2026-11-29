@@ -1,0 +1,25 @@
+{
+  "id": "fyers",
+  "name": "FYERS",
+  "version": "0.2.1",
+  "publisher": "tradewithmadhan",
+  "description": "FYERS market data and trading in OpenTrader: NSE, BSE and MCX symbols, history, live quotes and your order book, with a browser login started from the plugin.",
+  "api": 12,
+  "provides": ["datafeed", "broker"],
+  "exchanges": ["NSE", "BSE", "MCX"],
+  "runtime": { "type": "process", "entry": "bin/fyers.exe", "args": [] },
+  "settings": [
+    { "key": "appId", "label": "App ID", "type": "text", "default": "",
+      "help": "The client id of your FYERS API app, for example ABCDE1234-100." },
+    { "key": "secretId", "label": "App secret", "type": "password", "default": "",
+      "help": "The secret of your FYERS API app. Stored in the system credential store, never shown again or written to the log." },
+    { "key": "redirectUri", "label": "Redirect URI", "type": "text", "default": "http://127.0.0.1:5000/fyers/callback",
+      "help": "Register this exact URL as the redirect URI of your FYERS app. The plugin listens on that loopback port during login." },
+    { "key": "exchanges", "label": "Exchanges to serve", "type": "text", "default": "NSE,BSE,MCX",
+      "help": "Comma-separated exchanges to serve: NSE, BSE and MCX. Symbols of other exchanges are not served." },
+    { "key": "product", "label": "Default product", "type": "text", "default": "MIS",
+      "help": "Product type for new orders: MIS, CNC (cash equity) or MARGIN (derivatives)." }
+  ],
+  "homepage": "https://github.com/tradewithmadhan/opentrader/tree/main/plugins/fyers",
+  "platforms": ["windows"]
+}

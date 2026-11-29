@@ -1,0 +1,20 @@
+{
+  "id": "fyers",
+  "name": "FYERS (dev)",
+  "version": "0.2.1-dev",
+  "publisher": "tradewithmadhan",
+  "description": "Development manifest: install once, then run python plugin.py from this folder.",
+  "api": 12,
+  "provides": ["datafeed", "broker"],
+  "exchanges": ["NSE", "BSE", "MCX"],
+  "runtime": { "type": "process", "entry": "bin/fyers.exe", "args": [] },
+  "settings": [
+    { "key": "appId", "label": "App ID", "type": "text", "default": "" },
+    { "key": "secretId", "label": "App secret", "type": "text", "default": "" },
+    { "key": "redirectUri", "label": "Redirect URI", "type": "text", "default": "http://127.0.0.1:5000/fyers/callback" },
+    { "key": "exchanges", "label": "Exchanges to serve", "type": "text", "default": "NSE,BSE,MCX" },
+    { "key": "product", "label": "Default product", "type": "text", "default": "MIS" }
+  ],
+  "homepage": "https://github.com/tradewithmadhan/opentrader/tree/main/plugins/fyers",
+  "platforms": ["windows"]
+}
