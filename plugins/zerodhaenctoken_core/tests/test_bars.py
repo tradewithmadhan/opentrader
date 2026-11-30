@@ -169,10 +169,10 @@ class Events(unittest.TestCase):
                 {"action_type": "dividend", "ex_date": "2024-01-01", "meta": {"ratio_1": 100, "ratio_2": 5.5}},
                 {"action_type": "dividend", "ex_date": "2025-01-01", "meta": {"ratio_1": 100, "ratio_2": 12.5}},
             ]
-            source.corporate_events = lambda t: [plugin.ZerodhaSource._map_event(r) for r in raws]
+            source.corporate_events = lambda t: [plugin.Source._map_event(r) for r in raws]
             events = source.events_for("NSE:RELIANCE")
             self.assertEqual([e["amount"] for e in events], [5.5, 12.5])
-            self.assertEqual([plugin.ZerodhaSource._map_event(r)["label"] for r in raws], ["5.50", "12.50"])
+            self.assertEqual([plugin.Source._map_event(r)["label"] for r in raws], ["5.50", "12.50"])
         finally:
             fake.close()
 

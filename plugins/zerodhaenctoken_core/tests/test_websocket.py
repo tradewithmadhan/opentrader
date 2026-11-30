@@ -295,7 +295,7 @@ class Auth(unittest.TestCase):
 
 class Api8(unittest.TestCase):
     def test_the_plugin_ships_indicators_and_a_strategy(self):
-        scripts = {s["id"]: s for s in plugin.ZerodhaSource.plugin_scripts()}
+        scripts = {s["id"]: s for s in plugin.Source.plugin_scripts()}
         names = {s["name"] for s in scripts.values()}
         self.assertIn("Monthly Levels (Expiry H/L)", names)
         self.assertIn("MA Cloud", names)
@@ -313,7 +313,7 @@ class Api8(unittest.TestCase):
 
             def names(symbol):
                 return [s["name"] if isinstance(s, dict) else s
-                        for s in plugin.ZerodhaSource.series_for(source.instruments.row(symbol))]
+                        for s in plugin.Source.series_for(source.instruments.row(symbol))]
 
             self.assertIn("CUSTOMONE", names("NSE_INDEX:NIFTY"))
             self.assertNotIn("CUSTOMONE", names("NSE:RELIANCE"))
@@ -348,9 +348,8 @@ class Api8(unittest.TestCase):
         app = harness.make_plugin(source)
         try:
             source.instruments.ensure()
-            self.assertTrue(source._refresh_nse_fno())
-            self.assertEqual(source.nse_fno_symbols, ["NSE:RELIANCE"])
-            self.assertFalse(source._refresh_nse_fno(), "one pass per day")
+            own = {w["id"]: w for w in source.broker_watchlists()}
+            self.assertEqual(own["zerodha-nse-fno"]["symbols"], ["NSE:RELIANCE"])
             self.assertTrue(source.send_watchlists())
             sent = {w["id"]: w["name"] for w in app.sock.payloads("data.watchlists")[-1]["watchlists"]}
             self.assertEqual(sent["zerodha-nse-fno"], "NSE FNO")
@@ -431,9 +430,8 @@ class Api8(unittest.TestCase):
 
             source.holdings = [{"symbol": "NSE:RELIANCE"}]
             source.nse_upcoming_sections = [{"name": "Dividend", "symbols": ["NSE:RELIANCE"]}]
-            source._holdings_events_at = 0.0
-            self.assertTrue(source._refresh_holdings_events())
-            self.assertEqual(source.holdings_event_sections,
+            sections = {w["id"]: w["sections"] for w in source.broker_watchlists()}
+            self.assertEqual(sections["zerodha-holdings-events"],
                              [{"name": "Dividend", "symbols": ["NSE:RELIANCE"]}])
 
             self.assertTrue(source.send_watchlists())
@@ -672,9 +670,9 @@ class Api8(unittest.TestCase):
 
     def test_pasted_enctoken_quotes_are_trimmed(self):
         token = "R17APWJPCxBw0MWt1bQ3OHUKzbXGVVs4ICiECpayoFYRQ=="
-        self.assertEqual(plugin.ZerodhaSource.clean_token(f'"{token}"'), token)
-        self.assertEqual(plugin.ZerodhaSource.clean_token(f" '{token}' "), token)
-        self.assertEqual(plugin.ZerodhaSource.clean_token(token), token)
+        self.assertEqual(plugin.Source.clean_token(f'"{token}"'), token)
+        self.assertEqual(plugin.Source.clean_token(f" '{token}' "), token)
+        self.assertEqual(plugin.Source.clean_token(token), token)
 
     def test_holdings_are_offered_as_a_plugin_watchlist(self):
         fake = fake_kite.FakeKite()
@@ -685,12 +683,12 @@ class Api8(unittest.TestCase):
             source.holdings = [{"id": "NSE:RAILTEL", "symbol": "NSE:RAILTEL", "qty": 1}]
             lists = {w["id"]: w for w in source.watchlists()}
             self.assertIn("zerodha-holdings", lists)
-            self.assertEqual(lists["zerodha-holdings"]["name"], "Holdings (zerodha)")
+            self.assertEqual(lists["zerodha-holdings"]["name"], "Holdings (Zerodha)")
             self.assertEqual(lists["zerodha-holdings"]["symbols"], ["NSE:RAILTEL"])
             self.assertTrue(source.send_watchlists())
             sent = app.sock.payloads("data.watchlists")[-1]["watchlists"]
             self.assertIn("zerodha-holdings", [w["id"] for w in sent])
-            self.assertTrue(any("Holdings (zerodha)" in t["message"] for t in app.sock.payloads("plugin.toast")))
+            self.assertTrue(any("Holdings (Zerodha)" in t["message"] for t in app.sock.payloads("plugin.toast")))
         finally:
             app.alive = False
             fake.close()

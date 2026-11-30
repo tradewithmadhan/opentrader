@@ -24,6 +24,22 @@ from datetime import date, datetime, timedelta, timezone
 TZ_IST = timezone(timedelta(hours=5, minutes=30), "Asia/Kolkata")
 
 
+class Identity:
+    """Names the app and the log files see — all derived from this broker."""
+    id = "zerodha-enctoken"
+    name = "Zerodha"
+    log_prefix = id.split("-", 1)[0]
+    dev_connection_file = f"OpenTraderPlugins/{id}-dev.json"
+
+    @classmethod
+    def log_file(cls, category):
+        return f"{cls.log_prefix}-{category}.log"
+
+    @classmethod
+    def thread_name(cls, suffix):
+        return f"{cls.name}{suffix}"
+
+
 def ist_midnight(ts):
     day = datetime.fromtimestamp(ts, TZ_IST).date()
     return int(datetime(day.year, day.month, day.day, tzinfo=TZ_IST).timestamp())
@@ -1179,6 +1195,70 @@ class KiteTransportMixin:
 class Broker(KiteBrokerMixin, KiteTransportMixin):
     """The one base the plugin core needs from this broker."""
 
+
+    def broker_watchlists(self):
+        """Lists from this broker's holdings and instrument master (Plugin API 4)."""
+        prefix = Identity.log_prefix
+        lists = []
+        held, seen = [], set()
+        for h in self.holdings:
+            sym = h.get("symbol")
+            if isinstance(sym, str) and sym and sym not in seen:
+                seen.add(sym)
+                held.append(sym)
+        if held:
+            lists.append({"id": f"{prefix}-holdings", "name": f"Holdings ({Identity.name})",
+                          "symbols": held[:1000], "sections": []})
+        lists.extend(self._master_watchlists())
+        held_up = {s.upper() for s in held}
+        sections = []
+        for section in getattr(self, "nse_upcoming_sections", []) or []:
+            syms = [s for s in section["symbols"] if s.upper() in held_up]
+            if syms:
+                sections.append({"name": section["name"], "symbols": syms})
+        if sections:
+            lists.append({"id": f"{prefix}-holdings-events", "name": "My Holdings — Upcoming Events",
+                          "symbols": [], "sections": sections})
+        return lists
+
+    def _master_watchlists(self):
+        """Master-derived lists, rebuilt once per IST day (the master itself is day-stamped)."""
+        day = datetime.now(TZ_IST).date()
+        with self.lock:
+            if getattr(self, "_broker_watchlists_day", None) == day:
+                return list(self._broker_watchlists)
+        rows = self.instruments.rows
+        if not rows:
+            return []  # do not cache an empty master; the first load fills it
+        out = []
+        names = {str(r.get("name") or "").strip().upper() for r in rows
+                 if r["exchange"] == "NFO" and r.get("type") in ("futures", "option")}
+        symbols, _ = self._resolve_nse_symbols(sorted(names), rows)
+        if symbols:
+            out.append({"id": f"{Identity.log_prefix}-nse-fno", "name": "NSE FNO",
+                        "symbols": symbols[:1000], "sections": []})
+        nse_idx = [f"NSE_INDEX:{r['symbol']}" for r in rows
+                   if r["type"] == "index" and r["exchange"] == "NSE_INDEX"][:1000]
+        bse_idx = [f"BSE_INDEX:{r['symbol']}" for r in rows
+                   if r["type"] == "index" and r["exchange"] == "BSE_INDEX"][:1000]
+        if nse_idx or bse_idx:
+            sections = []
+            if nse_idx:
+                sections.append({"name": "NSE Index", "symbols": nse_idx})
+            if bse_idx:
+                sections.append({"name": "BSE Index", "symbols": bse_idx})
+            out.append({"id": f"{Identity.log_prefix}-indices", "name": "Indices",
+                        "symbols": [], "sections": sections})
+        if nse_idx:
+            out.append({"id": f"{Identity.log_prefix}-nse-indices", "name": "NSE Indices",
+                        "symbols": [], "sections": [{"name": "NSE Index", "symbols": nse_idx}]})
+        if bse_idx:
+            out.append({"id": f"{Identity.log_prefix}-bse-indices", "name": "BSE Indices",
+                        "symbols": [], "sections": [{"name": "BSE Index", "symbols": bse_idx}]})
+        with self.lock:
+            self._broker_watchlists_day = day
+            self._broker_watchlists = out
+        return list(out)
 
     @staticmethod
     def build_continuous(instruments, rows):

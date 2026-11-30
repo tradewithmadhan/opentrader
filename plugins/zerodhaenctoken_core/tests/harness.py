@@ -40,7 +40,7 @@ def make_source(fake=None, **extra):
     """A source whose cache is private and whose URLs point at the fake. It does not start the stream until
     `configure()` is called, so the master/history suites make no WebSocket connections."""
     fresh_cache()
-    source = plugin.ZerodhaSource()
+    source = plugin.Source()
     source.settings = settings(fake, **extra)
     source.enctoken = source.settings["enctoken"]
     source.user_id = ""  # the real code reads it from /oms/user/profile

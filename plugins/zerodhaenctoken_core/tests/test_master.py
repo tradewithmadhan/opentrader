@@ -415,7 +415,7 @@ class PluginApi7(unittest.TestCase):
             source.instruments.ensure()
             lists = source.watchlists()
             self.assertEqual({w["id"] for w in lists},
-                             {"zerodha-blue-chips", "zerodha-indices", "zerodha-nse-indices",
+                             {"zerodha-nse-fno", "zerodha-indices", "zerodha-nse-indices",
                               "zerodha-bse-indices"})
             for item in lists:
                 self.assertLessEqual(len(item["symbols"]) + sum(len(s["symbols"]) for s in item["sections"]), 1000)
@@ -464,7 +464,7 @@ class CachePruning(unittest.TestCase):
         current_list.write_text("{}")
         old_list.write_text("{}")
 
-        plugin.ZerodhaSource()  # prunes on startup
+        plugin.Source()  # prunes on startup
 
         for name in keep:
             self.assertTrue((cache / name).exists(), name)
@@ -481,14 +481,14 @@ class Cache(unittest.TestCase):
         fake = fake_kite.FakeKite()
         folder = harness.fresh_cache()
         try:
-            first = plugin.ZerodhaSource()
+            first = plugin.Source()
             first.settings = harness.settings(fake)
             first.enctoken = harness.KEY
             first._master_url_override = fake.master_url
             self.assertEqual(len(first.instruments.ensure()), len(fake_kite.MASTER_ROWS))
             self.assertEqual(fake.count("/instruments"), 1)
 
-            second = plugin.ZerodhaSource()
+            second = plugin.Source()
             second.settings = harness.settings(fake)
             second.enctoken = harness.KEY
             second._master_url_override = fake.master_url

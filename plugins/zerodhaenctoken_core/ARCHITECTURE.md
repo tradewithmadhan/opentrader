@@ -11,7 +11,7 @@ flowchart TB
 
     subgraph CORE["plugin.py — core (fixed, 2,201 lines)"]
         GW["Plugin<br/>hello · requests · notifications · toasts · prompts · clock"]
-        SRC["ZerodhaSource<br/>composition root + settings + subscription fan-out"]
+        SRC["Source<br/>composition root + settings + subscription fan-out"]
         INST["Instruments<br/>master CSV cache · continuous futures · search catalog"]
         BAR["bars / symbol_info / quote<br/>history chunking · forming bars"]
     end
@@ -38,7 +38,7 @@ flowchart TB
     BROKER -->|REST + binary WS| KITE[("Kite<br/>kite.zerodha.com / ws.kite.trade")]
 ```
 
-The dashed arrows are Python mixins: `ZerodhaSource(CompanyMetaMixin, NseDataMixin, KiteBrokerMixin)`.
+The dashed arrows are Python mixins: `Source(CompanyMetaMixin, NseDataMixin, KiteBrokerMixin)`.
 The thin arrows back to the core are lazy imports (`_core()`) used only for constants and paths, so
 the frozen executable has no circular import.
 
@@ -73,7 +73,7 @@ enctoken, segments, product, history caps, quote budget, logging, remote scripts
 ```mermaid
 sequenceDiagram
     participant App as OpenTrader
-    participant P as Plugin / ZerodhaSource
+    participant P as Plugin / Source
     participant N as nse.py
     participant M as companymeta.py
     participant K as kiteenctoken.py / ZerodhaWS
@@ -121,7 +121,7 @@ transient code. Errors: network/429/5xx → `-32005`; unknown symbol → `-32004
 
 | Task | File to change |
 |---|---|
-| Add a broker | new `<broker>.py` with a `BrokerMixin` and ticker client; change `ZerodhaSource` bases |
+| Add a broker | new `<broker>.py` with a `BrokerMixin` and ticker client; change `Source` bases |
 | Add an NSE report/list | `nse.py` `REPORTS` registry + one method in `NseDataMixin` |
 | Change company source | replace `companymeta.py` |
 | Change protocol behaviour / settings | `plugin.py` only |

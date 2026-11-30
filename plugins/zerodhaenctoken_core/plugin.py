@@ -35,7 +35,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import nse
-from kiteenctoken import (AuthError, Broker, BROWSER_UA, CHUNK_DAYS, CONTINUOUS_SUFFIX,
+from kiteenctoken import (AuthError, Broker, BROWSER_UA, CHUNK_DAYS, CONTINUOUS_SUFFIX, Identity,
                          HISTORY_DAYS_MAX,
                          HOUR_INTERVALS, MASTER_CACHE_VERSION, MAX_DAILY_PAGES, PluginError,
                          SECOND_INTERVALS, SERVED_INTERVALS, num, parse_master_csv)
@@ -57,14 +57,12 @@ def _ipv4_first_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
 
 socket.getaddrinfo = _ipv4_first_getaddrinfo
 
-PLUGIN_ID = "zerodha-enctoken"
 PLUGIN_VERSION = "0.7.8"
 # Plugin API 12: 3 = password settings / data folder / prompts / provides, 4 = data.watchlists,
 # 5 = data.events, 6 = extra series (OI) and instrument values (fields), 7 = broker pages (Holdings),
 # 8 = data.symbolInfoChanged, plugin.toast and data.scripts, 9 = tradeTicker (continuous futures),
 # 10 = script syminfo fields, 11 = quote bid/ask, 12 = the app's server clock and our server time.
 API = 12
-DEV_CONNECTION_FILE = "OpenTraderPlugins/zerodha-enctoken-dev.json"
 
 TZ_IST = timezone(timedelta(hours=5, minutes=30), "Asia/Kolkata")
 
@@ -100,12 +98,7 @@ NSE_SME_LIST_URL = nse.REPORTS["sme"]
 # empty and the chart shows its history-end marker. That is preferred here over an artificial 10-year stop.
 # Week/month charts use the day family; 3m..240m charts use the minute family.
 
-# Plugin API 4/6 extension points. A sample blue-chip list plus the master's NSE/BSE indices are offered as
-# watchlists; replace or extend these with your own lists, and add extra fields or series you can source here.
-SAMPLE_BLUE_CHIPS = ("RELIANCE", "TCS", "INFOSYS", "HDFCBANK", "ICICIBANK", "SBIN", "BHARTIARTL", "ITC",
-                     "KOTAKBANK", "LICI", "LT", "HCLTECH", "ASIANPAINT", "MARUTI", "TITAN", "ULTRACEMCO",
-                     "SUNPHARMA", "BAJFINANCE", "NESTLEIND", "WIPRO", "ONGC", "TATAMOTORS", "ADANIENT",
-                     "M&M", "TATASTEEL", "JSWSTEEL", "POWERGRID", "NTPC", "COALINDIA", "DRREDDY")
+# Plugin API 4/6 extension points: extra fields or series you can source here.
 EXTRA_FIELDS = []   # more {"name":…, "value":…} instrument values, added to every symbol's fields
 EXTRA_SERIES = []   # more extra series names, added to every symbol's series (serve <ticker>_<name>)
 # A sample extra series: five values in one bar's OHLCV slots, read by CustomOne_5Values with one request.security.
@@ -155,7 +148,7 @@ def local_app_data():
 
 def plugin_data_dir():
     env = os.environ.get("OPENTRADER_PLUGIN_DATA")
-    return Path(env) if env else Path(local_app_data()) / "OpenTraderPlugins" / PLUGIN_ID
+    return Path(env) if env else Path(local_app_data()) / "OpenTraderPlugins" / Identity.id
 
 
 
@@ -366,7 +359,7 @@ class Instruments:
 
 
 
-class ZerodhaSource(CompanyMetaMixin, NseDataMixin, Broker):
+class Source(CompanyMetaMixin, NseDataMixin, Broker):
     # ── the source you replace: every method is called from an app request; keep the return shapes ──
     def __init__(self):
         self.plugin = None
@@ -421,10 +414,6 @@ class ZerodhaSource(CompanyMetaMixin, NseDataMixin, Broker):
         self.volume_gainers_symbols = []  # NSE volume gainers
         self.corporate_announcements_sections = []  # latest announcements, grouped by purpose
         self.newly_listed_sections = []  # 90 / 180 day listings from the cached listing CSVs
-        self.nse_fno_symbols = []  # NSE cash stocks that have NFO derivatives
-        self._nse_fno_at = 0.0  # derived from the daily master, so once a day is enough
-        self.holdings_event_sections = []  # our holdings that have an upcoming calendar event
-        self._holdings_events_at = 0.0  # local join, refreshed hourly rather than every five minutes
         self._newly_listed_at = 0.0  # the listing CSVs are day-stamped, so once a day is enough
         self._continuous_map = {}  # continuous symbol → front contract, to spot a monthly roll
         self._security_list_day = None  # IST day of the price-band CSV already read
@@ -586,8 +575,7 @@ class ZerodhaSource(CompanyMetaMixin, NseDataMixin, Broker):
         return str(self.settings.get(key, default)).strip().lower() == "true"
 
     def _log_path(self, category):
-        return plugin_data_dir() / {"ws": "zerodha-ws.log", "nse": "zerodha-nse.log"}.get(
-            category, "zerodha-api.log")
+        return plugin_data_dir() / Identity.log_file({"ws": "ws", "nse": "nse"}.get(category, "api"))
 
     def _write_log(self, category, line):
         """Append to a per-category file with a rolling ~1 MB cap. Logging must never break the plugin."""
@@ -680,7 +668,7 @@ class ZerodhaSource(CompanyMetaMixin, NseDataMixin, Broker):
     @staticmethod
     def _read_remote_cache():
         try:
-            with open(ZerodhaSource._remote_cache_path(), encoding="utf-8") as f:
+            with open(Source._remote_cache_path(), encoding="utf-8") as f:
                 data = json.load(f)
             rows = data.get("scripts") if isinstance(data, dict) else data
             if not isinstance(rows, list):
@@ -689,7 +677,7 @@ class ZerodhaSource(CompanyMetaMixin, NseDataMixin, Broker):
             return {}
         out = {}
         for raw in rows:
-            script = ZerodhaSource._valid_script(raw)
+            script = Source._valid_script(raw)
             if script:
                 out[script["id"]] = script
         return out
@@ -733,7 +721,7 @@ class ZerodhaSource(CompanyMetaMixin, NseDataMixin, Broker):
     @staticmethod
     def _read_watchlist_cache():
         try:
-            with open(ZerodhaSource._watchlist_cache_path(), encoding="utf-8") as f:
+            with open(Source._watchlist_cache_path(), encoding="utf-8") as f:
                 data = json.load(f)
             rows = data.get("watchlists") if isinstance(data, dict) else data
             if not isinstance(rows, list):
@@ -742,7 +730,7 @@ class ZerodhaSource(CompanyMetaMixin, NseDataMixin, Broker):
             return {}
         out = {}
         for raw in rows:
-            item = ZerodhaSource._valid_watchlist(raw)
+            item = Source._valid_watchlist(raw)
             if item:
                 out[item["id"]] = item
         return out
@@ -845,6 +833,10 @@ class ZerodhaSource(CompanyMetaMixin, NseDataMixin, Broker):
                 self.toast("info", "Plugin indicators updated from the remote manifest")
         return True
 
+    def watchlists(self):
+        """Built-in lists: the broker's first, then NSE's."""
+        return self.broker_watchlists() + self.nse_watchlists()
+
     def merged_watchlists(self):
         """Local sample lists first; a remote list with the same id wins."""
         merged = {w["id"]: w for w in self.watchlists()}
@@ -889,8 +881,6 @@ class ZerodhaSource(CompanyMetaMixin, NseDataMixin, Broker):
                 changed = self._refresh_corporate_announcements() or changed
                 changed = self._refresh_newly_listed() or changed
                 changed = self._refresh_security_lists() or changed
-                changed = self._refresh_nse_fno() or changed
-                changed = self._refresh_holdings_events() or changed
                 if changed:
                     self.push_watchlists()
             except Exception as e:  # noqa: BLE001 - an NSE failure must never break the plugin
@@ -995,8 +985,6 @@ class ZerodhaSource(CompanyMetaMixin, NseDataMixin, Broker):
             self._refresh_corporate_announcements()
             self._refresh_newly_listed()
             self._refresh_security_lists()
-            self._refresh_nse_fno()
-            self._refresh_holdings_events()
             # The last pre-day fetch: sector/industry arrive with the metadata, so declare ready only
             # after it too. A failure is best effort and still lets the app use the symbol data.
             self._load_company_metadata()
@@ -1011,10 +999,10 @@ class ZerodhaSource(CompanyMetaMixin, NseDataMixin, Broker):
         if changed or self.ws is None:
             self._start_ws(gen)
         if self.broker_enabled and self.broker_poll is None:
-            self.broker_poll = threading.Thread(target=self._poll_loop, daemon=True, name="ZerodhaPoll")
+            self.broker_poll = threading.Thread(target=self._poll_loop, daemon=True, name=Identity.thread_name("Poll"))
             self.broker_poll.start()
         if self._perf_thread is None:
-            self._perf_thread = threading.Thread(target=self._perf_loop, daemon=True, name="ZerodhaPerf")
+            self._perf_thread = threading.Thread(target=self._perf_loop, daemon=True, name=Identity.thread_name("Perf"))
             self._perf_thread.start()
 
 
@@ -1363,7 +1351,7 @@ def connection():
     if addr:
         host, port = addr.rsplit(":", 1)
         return host, int(port), os.environ["OPENTRADER_PLUGIN_ID"], os.environ["OPENTRADER_PLUGIN_TOKEN"]
-    path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(local_app_data(), DEV_CONNECTION_FILE)
+    path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(local_app_data(), Identity.dev_connection_file)
     with open(path, encoding="utf-8") as f:
         c = json.load(f)
     return c["host"], int(c["port"]), c["plugin"], c["token"]
@@ -1552,4 +1540,4 @@ class Plugin:
 
 
 if __name__ == "__main__":
-    Plugin(ZerodhaSource()).run()
+    Plugin(Source()).run()

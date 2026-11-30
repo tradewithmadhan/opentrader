@@ -241,11 +241,8 @@ The plugin speaks **API 8** and uses the upstream features adopted in this fork:
   `sec_list_<ddmmyyyy>.csv` supplies one list per price band (**NSE 2% / 5% / 10% Price band**), two alphabetical
   halves for the 20% EQ series, **NSE 20% Price band SM**, and **NSE GSM STAGE** with sections per stage; because
   that file describes the *next* day, the previous trading day's file is read (Monday uses Friday), once a day.
-  The instrument master supplies
-  **NSE blue chips (sample)** and three index lists: **Indices** (sections *NSE Index* and *BSE Index*),
-  **NSE Indices** and **BSE Indices** (one section each), built from all `type=index` rows — about 140 NSE and
-  90 BSE indices in today's master. All are whole symbols, capped at 1000 per list, and sent only when the set
-  changes (with a toast). Replace `watchlists()` (and `SAMPLE_BLUE_CHIPS`) with your own sets.
+  The broker module supplies the holdings, F&O and index lists; `nse.py` supplies the report lists. All
+  are whole symbols, capped at 1000 per list, and sent only when the set changes (with a toast).
 - **Events** (API 5): `data.events` answers with Kite's corporate actions in the app's shape — dividends with an
   `amount`, bonuses and splits as `from`/`to` (a 1:1 bonus is `1 → 2`). Earnings are not supplied by the personal
   API; add them in `events_for()` when you have a source. Events are fetched in 3-year chunks, cached per day and

@@ -21,7 +21,7 @@ Live OI is **not** affected: it arrives free in the WebSocket full packet (bytes
 
 ## Planned fix
 
-Cache the parsed history window in `ZerodhaSource`, keyed by `(token, interval, frm, to)`:
+Cache the parsed history window in `Source`, keyed by `(token, interval, frm, to)`:
 
 - `_history_one()` stores the parsed candles; the OI path reuses them instead of calling Kite again.
 - Only the **newest** window is cached (a small bounded LRU, e.g. 8-16 entries) — the app asks overlapping

@@ -608,58 +608,6 @@ class NseDataMixin:
                  f"{len(sections)} windows, {'CHANGED' if changed else 'unchanged'}", category="nse")
         return changed
 
-    def _refresh_nse_fno(self):
-        """NSE cash stocks that have an NFO future or option, from today's master."""
-        now_mono = time.monotonic()
-        if now_mono - self._nse_fno_at < 86400:
-            return False
-        rows = self.instruments.rows
-        if not rows:
-            return False
-        self._nse_fno_at = now_mono
-        names = {str(r.get("name") or "").strip().upper() for r in rows
-                 if r["exchange"] == "NFO" and r.get("type") in ("futures", "option")}
-        symbols, _ = self._resolve_nse_symbols(sorted(names), rows)
-        with self.lock:
-            changed = symbols != self.nse_fno_symbols
-            if changed:
-                self.nse_fno_symbols = symbols
-        self.log(f"NSE FNO: {len(symbols)} cash stocks with derivatives, "
-                 f"{'CHANGED' if changed else 'unchanged'}", category="nse")
-        return changed
-
-    def _refresh_holdings_events(self):
-        """Our holdings that appear in the upcoming event calendar, grouped by purpose (local join)."""
-        now_mono = time.monotonic()
-        if now_mono - self._holdings_events_at < 3600:
-            return False
-        self._holdings_events_at = now_mono
-        rows = self.instruments.rows
-        if not rows:
-            return False
-        held = set()
-        with self.lock:
-            holdings = list(self.holdings)
-        for holding in holdings:
-            symbol = holding.get("symbol")
-            if not isinstance(symbol, str) or not symbol:
-                continue
-            row = self.instruments.row(symbol)
-            exchange, _, ticker = symbol.partition(":")
-            held.add(f"{exchange}:{row['symbol'] if row else ticker}".upper())
-        sections = []
-        for section in self.nse_upcoming_sections:
-            symbols = [s for s in section["symbols"] if s.upper() in held]
-            if symbols:
-                sections.append({"name": section["name"], "symbols": symbols})
-        with self.lock:
-            changed = sections != self.holdings_event_sections
-            if changed:
-                self.holdings_event_sections = sections
-        self.log(f"My Holdings upcoming events: {sum(len(s['symbols']) for s in sections)} in "
-                 f"{len(sections)} purposes, {'CHANGED' if changed else 'unchanged'}", category="nse")
-        return changed
-
     def _refresh_security_lists(self):
         """NSE's dated security list describes the NEXT day, so read the previous trading day's file."""
         today = datetime.now(TZ_IST).date()
@@ -902,92 +850,42 @@ class NseDataMixin:
                      + ", ".join(f"{e['action']} {e['date']} {e['label']}" for e in events[-4:]))
         return events
 
-    def watchlists(self):
-        """Sample lists from the master plus today's delivery holdings (Plugin API 4), as whole symbols."""
+    def nse_watchlists(self):
+        """Lists from today's NSE reports (Plugin API 4), as whole symbols."""
+        prefix = _core().Identity.log_prefix
         lists = []
-        held = []
-        seen = set()
-        for h in self.holdings:
-            sym = h.get("symbol")
-            if isinstance(sym, str) and sym and sym not in seen:
-                seen.add(sym)
-                held.append(sym)
-        if held:
-            lists.append({"id": "zerodha-holdings", "name": "Holdings (zerodha)",
-                          "symbols": held[:1000], "sections": []})
         if self.price_band_symbols:
-            lists.append({"id": "zerodha-price-band-hitters", "name": "NSE Price Band Hitters",
+            lists.append({"id": f"{prefix}-price-band-hitters", "name": "NSE Price Band Hitters",
                           "symbols": list(self.price_band_symbols), "sections": []})
         if self.nse_upcoming_sections:
-            lists.append({"id": "zerodha-nse-upcoming", "name": "NSE all Forthcomming",
+            lists.append({"id": f"{prefix}-nse-upcoming", "name": "NSE all Forthcomming",
                           "symbols": [], "sections": self.nse_upcoming_sections})
         if self.nse_today_sections:
-            lists.append({"id": "zerodha-nse-today-events", "name": "NSE Today Events",
+            lists.append({"id": f"{prefix}-nse-today-events", "name": "NSE Today Events",
                           "symbols": [], "sections": self.nse_today_sections})
         if self.volume_gainers_symbols:
-            lists.append({"id": "zerodha-volume-gainers", "name": "NSE Volume Gainers",
+            lists.append({"id": f"{prefix}-volume-gainers", "name": "NSE Volume Gainers",
                           "symbols": list(self.volume_gainers_symbols)[:1000], "sections": []})
         if self.corporate_announcements_sections:
-            lists.append({"id": "zerodha-corporate-announcements", "name": "NSE Corporate Announcements",
+            lists.append({"id": f"{prefix}-corporate-announcements", "name": "NSE Corporate Announcements",
                           "symbols": [], "sections": self.corporate_announcements_sections})
         if self.newly_listed_sections:
-            lists.append({"id": "zerodha-newly-listed", "name": "NSE Newly Listed",
+            lists.append({"id": f"{prefix}-newly-listed", "name": "NSE Newly Listed",
                           "symbols": [], "sections": self.newly_listed_sections})
-        if self.nse_fno_symbols:
-            lists.append({"id": "zerodha-nse-fno", "name": "NSE FNO",
-                          "symbols": list(self.nse_fno_symbols)[:1000], "sections": []})
-        if self.holdings_event_sections:
-            lists.append({"id": "zerodha-holdings-events", "name": "My Holdings — Upcoming Events",
-                          "symbols": [], "sections": self.holdings_event_sections})
         bands = (
-            ("zerodha-band-2", "NSE 2% Price band", self.band_2_symbols),
-            ("zerodha-band-5", "NSE 5% Price band", self.band_5_symbols),
-            ("zerodha-band-10", "NSE 10% Price band", self.band_10_symbols),
-            ("zerodha-band-20-eq-1", "NSE 20% Price band EQ (1/2)", self.band_20_eq1),
-            ("zerodha-band-20-eq-2", "NSE 20% Price band EQ (2/2)", self.band_20_eq2),
-            ("zerodha-band-20-sm", "NSE 20% Price band SM", self.band_20_sm),
+            (f"{prefix}-band-2", "NSE 2% Price band", self.band_2_symbols),
+            (f"{prefix}-band-5", "NSE 5% Price band", self.band_5_symbols),
+            (f"{prefix}-band-10", "NSE 10% Price band", self.band_10_symbols),
+            (f"{prefix}-band-20-eq-1", "NSE 20% Price band EQ (1/2)", self.band_20_eq1),
+            (f"{prefix}-band-20-eq-2", "NSE 20% Price band EQ (2/2)", self.band_20_eq2),
+            (f"{prefix}-band-20-sm", "NSE 20% Price band SM", self.band_20_sm),
         )
         for wid, name, symbols in bands:
             if symbols:
                 lists.append({"id": wid, "name": name, "symbols": list(symbols)[:1000], "sections": []})
         if self.gsm_sections:
-            lists.append({"id": "zerodha-gsm-stage", "name": "NSE GSM STAGE",
+            lists.append({"id": f"{prefix}-gsm-stage", "name": "NSE GSM STAGE",
                           "symbols": [], "sections": self.gsm_sections})
-        rows = self.instruments.rows
-        if not rows:
-            return lists
-        by_ticker = {r["ticker"].upper(): r for r in rows if r["exchange"] == "NSE"}
-
-        def whole(names):
-            out = []
-            for name in names:
-                row = by_ticker.get(name.upper())
-                if row is not None:
-                    out.append(f"{row['exchange']}:{row['ticker']}")
-            return out[:1000]
-
-        blue = whole(_core().SAMPLE_BLUE_CHIPS)
-        nse_idx = [f"NSE_INDEX:{r['symbol']}" for r in rows
-                   if r["type"] == "index" and r["exchange"] == "NSE_INDEX"][:1000]
-        bse_idx = [f"BSE_INDEX:{r['symbol']}" for r in rows
-                   if r["type"] == "index" and r["exchange"] == "BSE_INDEX"][:1000]
-        if blue:
-            lists.append({"id": "zerodha-blue-chips", "name": "NSE blue chips (sample)",
-                          "symbols": blue, "sections": []})
-        if nse_idx or bse_idx:
-            sections = []
-            if nse_idx:
-                sections.append({"name": "NSE Index", "symbols": nse_idx})
-            if bse_idx:
-                sections.append({"name": "BSE Index", "symbols": bse_idx})
-            lists.append({"id": "zerodha-indices", "name": "Indices",
-                          "symbols": [], "sections": sections})
-        if nse_idx:
-            lists.append({"id": "zerodha-nse-indices", "name": "NSE Indices", "symbols": [],
-                          "sections": [{"name": "NSE Index", "symbols": nse_idx}]})
-        if bse_idx:
-            lists.append({"id": "zerodha-bse-indices", "name": "BSE Indices", "symbols": [],
-                          "sections": [{"name": "BSE Index", "symbols": bse_idx}]})
         return lists
 
     def events_for(self, ticker):
