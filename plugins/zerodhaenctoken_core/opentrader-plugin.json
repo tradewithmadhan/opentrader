@@ -11,16 +11,6 @@
   "settings": [
     { "key": "enctoken", "label": "Enctoken", "type": "password", "default": "",
       "help": "Log in at kite.zerodha.com in your browser, then copy the value of the 'enctoken' cookie. It is kept in the system credential store, never shown again and never printed to the log." },
-    { "key": "exchanges", "label": "Segments to serve", "type": "text",
-      "default": "NSE,BSE,NFO,BFO,CDS,BCD,MCX,NCO,NSE_INDEX,BSE_INDEX,MCX_INDEX,GLOBAL_INDEX",
-      "help": "Comma-separated Kite segments. Remove any your account does not have; symbols of the others are not served." },
-    { "key": "product", "label": "Default product", "type": "select", "default": "MIS",
-      "options": [
-        { "value": "MIS", "label": "MIS (intraday)" },
-        { "value": "CNC", "label": "CNC (delivery)" },
-        { "value": "NRML", "label": "NRML (carry forward)" }
-      ],
-      "help": "The product an order starts from. The order ticket picks one per order (MIS/CNC on cash, MIS/NRML on derivatives) and remembers the last pick." },
     { "key": "quoteIntervalMs", "label": "Minimum ms between a symbol's chart updates", "type": "text", "default": "0",
       "help": "0 sends every tick (default). With a large watchlist, 100–250 ms keeps charts smooth and cuts the message rate; the order ticket and DOM still get every tick." },
     { "key": "maxQuotesPerSecond", "label": "Maximum chart quote updates per second", "type": "text", "default": "200",

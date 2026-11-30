@@ -31,8 +31,6 @@ def fresh_cache():
 def settings(fake=None, **extra):
     base = {
         "enctoken": KEY,
-        "product": "MIS",
-        "exchanges": ",".join(sorted(plugin.ALL_EXCHANGES)),
     }
     base.update(extra)
     return base
@@ -56,7 +54,6 @@ def make_source(fake=None, **extra):
         plugin.EVENT_CALENDAR_URL = fake.url + "/nse/event_calendar"
         plugin.CORPORATE_URL = fake.url + "/nse/corporate_announcements"
         plugin.SECURITY_LIST_URL = fake.url + "/nse/security_list"
-    source.exchanges = [e.strip().upper() for e in source.settings["exchanges"].split(",") if e.strip()]
     return source
 
 

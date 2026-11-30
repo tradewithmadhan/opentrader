@@ -61,8 +61,8 @@ key, not yours.
 
 Symbols are `<segment>:<Kite tradingsymbol>`, for example `NSE:RELIANCE`, `NFO:NIFTY25NOVFUT`,
 `NSE_INDEX:NIFTY`, `MCX:CRUDEOIL25NOVFUT`. The segments served are NSE, BSE, NFO, BFO, CDS, BCD, MCX, NCO,
-NSE_INDEX, BSE_INDEX, MCX_INDEX and GLOBAL_INDEX; narrow the **Segments to serve** setting if your account does
-not have all of them.
+NSE_INDEX, BSE_INDEX, MCX_INDEX and GLOBAL_INDEX. The served segments are taken from the
+day's instrument master, so a segment with no instruments is never offered in search.
 
 Every NFO root with more than one expiry also gets a **continuous future** symbol `NFO:<ROOT>1!` (TradingView
 style), pointing at the nearest contract — e.g. `NFO:NIFTY1!` → `NFO:NIFTY26DECFUT`. Its `data.symbolInfo` carries
@@ -105,8 +105,6 @@ The WebSocket handshake carries the same `User-Agent`/`Accept-Language` plus the
 | Key | Default | Purpose |
 |---|---|---|
 | `enctoken` | empty | The masked browser session token (see above). |
-| `exchanges` | all 12 | Comma-separated segments served. |
-| `product` | `MIS` | Default product on the order ticket (MIS / CNC / NRML). |
 | `quoteIntervalMs` | `0` | Minimum ms between a symbol's chart updates; 0 = every tick. |
 | `maxQuotesPerSecond` | `200` | Total chart/watchlist quote budget across all symbols; 0 = unlimited. A large watchlist cannot flood the app; the ticket and DOM are not counted. |
 | `logApi` / `logWs` | `true` | Per-category file logs. |

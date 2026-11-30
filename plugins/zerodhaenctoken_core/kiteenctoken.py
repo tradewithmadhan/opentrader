@@ -6,8 +6,11 @@ the protocol layer.
 """
 import base64
 import csv
+import gzip
 import io
 import hashlib
+import http.client
+import email.utils
 import json
 import os
 import socket
@@ -20,7 +23,13 @@ from datetime import datetime, timedelta, timezone
 
 TZ_IST = timezone(timedelta(hours=5, minutes=30), "Asia/Kolkata")
 
+
+def ist_midnight(ts):
+    day = datetime.fromtimestamp(ts, TZ_IST).date()
+    return int(datetime(day.year, day.month, day.day, tzinfo=TZ_IST).timestamp())
+
 KITE_VERSION = "3.0.0"
+DEFAULT_PRODUCT = "MIS"
 KITE_ORIGIN = "https://kite.zerodha.com"
 KITE_REFERER = "https://kite.zerodha.com/"
 KITE_API_HOST = "api.kite.trade"
@@ -227,6 +236,17 @@ def num(v, default=None):
 
 
 class KiteBrokerMixin:
+    @property
+    def exchanges(self):
+        """Segments this broker actually serves, from the loaded instrument master.
+
+        Before the master loads, the broker's full declared set is the safe superset; search only
+        produces rows that came from the master, so this never serves a symbol it cannot back.
+        """
+        with self.instruments.lock:
+            rows = list(self.instruments.rows)
+        return sorted({r["exchange"] for r in rows} or ALL_EXCHANGES)
+
     def _interval_for(self, resolution):
         interval = INTERVALS.get(resolution)
         if interval is None:
@@ -324,9 +344,15 @@ class KiteBrokerMixin:
     KITE_TYPES = {"market": "MARKET", "limit": "LIMIT", "stop": "SL", "stopLimit": "SL-M"}
     APP_TYPES = {v: k for k, v in KITE_TYPES.items()}
 
+    def kite_row(self, kite_exchange, tradingsymbol):
+        """A book/postback row's Kite exchange + tradingsymbol → the master row."""
+        self.instruments.ensure()
+        return self.instruments.by_key.get(
+            (str(kite_exchange or "").strip().upper(), str(tradingsymbol or "").strip().upper()))
+
     def _app_symbol(self, kite_exchange, tradingsymbol):
         """Kite's book/postback symbol → the app's whole symbol and its master row."""
-        row = self.instruments.kite_row(kite_exchange, tradingsymbol)
+        row = self.kite_row(kite_exchange, tradingsymbol)
         if row:
             return f"{row['exchange']}:{row['ticker']}", row
         return f"{kite_exchange or 'NSE'}:{tradingsymbol or ''}", None
@@ -364,7 +390,7 @@ class KiteBrokerMixin:
         exchange = str(candidate or "").split(":", 1)[0].upper()
         if exchange in self.exchanges:
             return candidate if self.instruments.row(candidate) else None
-        row = self.instruments.kite_row(exchange, ticker)
+        row = self.kite_row(exchange, ticker)
         return f"{row['exchange']}:{row['ticker']}" if row else None
 
     def instrument(self, ticker):
@@ -373,7 +399,7 @@ class KiteBrokerMixin:
             raise PluginError(f"Unknown symbol {ticker}", -32004)
         exchange = row["exchange"]
         products = ["MIS", "CNC"] if exchange in ("NSE", "BSE") else ["MIS", "NRML"]
-        default = (self.settings.get("product") or "MIS").upper()
+        default = DEFAULT_PRODUCT
         if default not in products:
             default = products[0]
         step = row["lot"] if row["lot"] > 1 else 1  # one lot is the ticket's minimum step for derivatives
@@ -394,7 +420,7 @@ class KiteBrokerMixin:
         contracts = self._to_contracts(row, qty)
         side = "SELL" if str(p.get("side") or "").lower() == "sell" else "BUY"
         order_type = self.KITE_TYPES.get(p.get("type"), "MARKET" if p.get("type") == "market" else "LIMIT")
-        product = str((p.get("fields") or {}).get("product") or self.settings.get("product") or "MIS").upper()
+        product = str((p.get("fields") or {}).get("product") or DEFAULT_PRODUCT).upper()
         if product not in self.PRODUCTS:
             product = "MIS"
         validity = "IOC" if str(p.get("duration") or "").lower() == "ioc" else "DAY"
@@ -751,7 +777,7 @@ class KiteBrokerMixin:
             "marginUsed": round(debits, 2), "marginFree": round(balance, 2),
             "values": [{"label": "Net", "value": f"{net:.2f}"}, {"label": "Collateral", "value": f"{collateral:.2f}"}],
         }
-        default = (self.settings.get("product") or "MIS").upper()
+        default = DEFAULT_PRODUCT
         if default not in self.PRODUCTS:
             default = "MIS"
         return {
@@ -796,6 +822,357 @@ BROWSER_HEADERS = {
 }
 MAX_TOKENS = 3000
 
+
+class KiteTransportMixin:
+    def _base(self):
+        return getattr(self, "_api_url_override", DEFAULT_API_URL).rstrip("/")  # broker constants from kiteenctoken.py
+
+    def _master_url(self):
+        return getattr(self, "_master_url_override", DEFAULT_MASTER_URL)
+
+    def fetch_master(self):
+        """Kite's public instrument CSV — one GET, no auth, optionally gzip-encoded."""
+        url = urllib.parse.urlsplit(self._master_url())
+        secure = url.scheme == "https"
+        host = url.hostname or KITE_API_HOST
+        port = url.port or (443 if secure else 80)
+        target = url.path or "/instruments"
+        if url.query:
+            target += "?" + url.query
+        conn = (http.client.HTTPSConnection(host, port, timeout=30) if secure
+                else http.client.HTTPConnection(host, port, timeout=30))
+        try:
+            headers = dict(BROWSER_HEADERS)
+            headers.update({"Accept": "text/csv,*/*", "Accept-Encoding": "gzip"})
+            conn.request("GET", target, headers=headers)
+            r = conn.getresponse()
+            raw = r.read()
+            if r.status != 200:
+                raise PluginError(f"Instrument master answered HTTP {r.status}")
+            if (r.getheader("Content-Encoding") or "").lower() == "gzip":
+                raw = gzip.decompress(raw)
+            return raw.decode("utf-8", errors="replace")
+        except PluginError:
+            raise  # a final answer (a bad HTTP status) stays final
+        except (OSError, http.client.HTTPException) as e:
+            # The app retries transient errors; an unreachable source must not be treated as final.
+            raise PluginError(f"Cannot download the instrument master ({self.clean(str(e))})", -32005) from None
+        finally:
+            conn.close()
+
+    def _rest(self, path, method="GET", body=None, timeout=10):
+        """One call on Kite's personal /oms API with the enctoken header; (status, body bytes) or PluginError."""
+        if not self.enctoken:
+            raise PluginError("The Zerodha plugin has no enctoken yet — fill it in Settings > Plugins")
+        base = urllib.parse.urlsplit(self._base())
+        secure = base.scheme == "https"
+        host = base.hostname or KITE_WEB_HOST
+        port = base.port or (443 if secure else 80)
+        conn = (http.client.HTTPSConnection(host, port, timeout=timeout) if secure
+                else http.client.HTTPConnection(host, port, timeout=timeout))
+        try:
+            headers = dict(BROWSER_HEADERS)
+            headers.update({
+                "Authorization": f"enctoken {self.enctoken}",
+                "Accept": "application/json, text/plain, */*",
+                "Accept-Encoding": "gzip",  # handled below; no brotli/zstd so the body stays readable
+                "X-Kite-Version": KITE_VERSION,
+            })
+            if self.user_id:
+                headers["X-Kite-Userid"] = self.user_id
+            payload = None
+            if body is not None:
+                headers["Content-Type"] = "application/x-www-form-urlencoded"
+                payload = urllib.parse.urlencode({k: str(v) for k, v in body.items()})
+            sent = time.time()
+            conn.request(method, path, body=payload, headers=headers)
+            r = conn.getresponse()
+            raw = r.read()
+            date = r.getheader("Date")  # an authoritative server time from a response we already made
+            if date:
+                try:
+                    server = email.utils.parsedate_to_datetime(date).timestamp() * 1000
+                    self.note_server_time(server + (time.time() - sent) * 500)
+                except (TypeError, ValueError, OverflowError):
+                    pass
+            if (r.getheader("Content-Encoding") or "").lower() == "gzip":
+                raw = gzip.decompress(raw)
+            return r.status, raw
+        except (OSError, http.client.HTTPException) as e:
+            # -32005 is the protocol's BUSY code: the app keeps retrying instead of caching a dead fetch.
+            raise PluginError(f"Zerodha is not reachable ({self.clean(str(e))})", -32005) from None
+        finally:
+            conn.close()
+
+    def _json(self, path, method="GET", body=None, timeout=10):
+        status, raw = self._rest(path, method, body, timeout)
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            raise PluginError(f"Zerodha answered HTTP {status} with no JSON") from None
+        if status in (401, 403) or data.get("error_type") == "TokenException":
+            raise AuthError(str(data.get("message") or f"HTTP {status}"))
+        if status == 429:
+            raise PluginError("Zerodha is rate limiting history — the app will ask again later", -32005)
+        if status >= 500:
+            raise PluginError(f"Zerodha answered HTTP {status} — the app will ask again later", -32005)
+        if str(data.get("status", "")).lower() not in ("success", "ok"):
+            raise PluginError(f"Zerodha: {data.get('message') or 'the request failed'}")
+        return data.get("data", data)
+
+    def ws_url(self):
+        """Kite's ticker URL, built from the broker constant and the enctoken.
+
+        The token is percent-encoded: it contains '+' and '/', which a query parser would otherwise read as a
+        space. Nothing here is logged.
+        """
+        base = getattr(self, "_ws_url_override", DEFAULT_WS_URL).rstrip("/")
+        if "access_token=" in base:
+            return base
+        uid = self.profile_user_id()
+        return (f"{base}?api_key=kitefront"
+                f"&access_token={urllib.parse.quote(self.enctoken, safe='')}"
+                f"&user_id={urllib.parse.quote(uid, safe='')}")
+
+    # ── company details and logo (Kite has neither; the external service is best effort) ──
+
+    def _start_ws(self, generation):
+        if self.ws is not None:
+            self.ws.stop.set()
+        self.ws_generation = generation
+        if not self.enctoken:
+            self.log("No enctoken yet — live prices will start once it is set", "warn")
+            return
+        ws = ZerodhaWS(self)
+        self.ws = ws
+        threading.Thread(target=ws.run, args=(generation,), daemon=True, name="ZerodhaWS").start()
+
+    def divisor_for(self, token):
+        row = self.instruments.token_row(token)
+        return divisor_for_exchange(row["kite_exchange"]) if row else 100
+
+    def _ws_modes(self):
+        """Chart symbols stream in quote mode; the ticket and DOM need the full packet with depth."""
+        with self.lock:
+            tickers = set(self.subscribed) | set(self.watched) | set(self.watched_depth)
+            full = set(self.watched) | set(self.watched_depth)
+        modes = {}
+        for ticker in tickers:
+            series = self._series_row(ticker)
+            row = series[0] if series else self.instruments.row(ticker)
+            if row:
+                with self.lock:
+                    self.quotes.setdefault(ticker, {})
+                # Open interest comes in the full packet, so stream the underlying in full mode.
+                modes[row["token"]] = "full" if ticker in full or series else "quote"
+        return modes
+
+    def forward_subscription(self):
+        modes = self._ws_modes()
+        if modes:
+            self.log(f"stream subscription: {len(modes)} tokens "
+                     f"({sum(1 for m in modes.values() if m == 'full')} full)", "debug")
+        if self.ws is not None:
+            self.ws.update(modes)
+
+    def on_ticks(self, ticks):
+        """Update the cache once per frame, then write all notifications in a single socket call.
+
+        Kite already groups the ticks of a moment in one binary frame. Coalescing here avoids one JSON-RPC
+        message and one sendall per tick when thousands of watchlist symbols are streaming. An optional
+        per-symbol interval (quoteIntervalMs) caps chart updates without touching the ticket's quote or DOM.
+        """
+        p = self.plugin
+        self._perf["ticks"] += len(ticks)
+        now_ms = self.app_clock_ms()
+        now = int(now_ms // 1000)
+        messages = []
+        quote_candidates = []  # (ticker, stamp, message) — the app's total quote budget is shared by all symbols
+        with self.lock:
+            for t in ticks:
+                token = t.get("instrument_token")
+                price = t.get("last_price") or 0
+                if price <= 0:
+                    continue
+                meta = self.instruments.token_meta.get(token)  # lock-free, replaced atomically on master reload
+                if meta is None:
+                    continue
+                ticker, tick_size = meta
+                wanted_series = {s for s in self.oi_subscribed
+                                 if (sr := self._series_row(s)) is not None and sr[0]["token"] == token}
+                # A clean symbol, a continuous future and the Kite contract can all be on screen at once:
+                # they share one token, so every subscribed name gets the same quote.
+                targets = [ticker] + [a for a in self.instruments.app_symbols_for(ticker)
+                                      if a in self.subscribed or a in self.watched or a in self.watched_depth]
+                if not targets and not wanted_series:
+                    continue
+                q = self.quotes.setdefault(ticker, {})
+                ohlc = t.get("ohlc") or {}
+                prev = ohlc.get("close") or 0
+                if prev > 0:
+                    q["prevClose"] = prev
+                volume = t.get("volume") or 0
+                day_start = ist_midnight(now)
+                d = q.get("day")
+                if not d or d[0] != day_start:
+                    d = [day_start, ohlc.get("open") or price, ohlc.get("high") or price,
+                         ohlc.get("low") or price, price, volume]
+                    q["_last_vol"] = 0
+                else:
+                    d = list(d)
+                    d[2] = max(d[2], ohlc.get("high") or price)
+                    d[3] = min(d[3], ohlc.get("low") or price)
+                    d[4], d[5] = price, volume
+                q["day"] = d
+                minute_start = now // 60 * 60
+                delta = max(0, volume - (q.get("_last_vol") or 0))
+                q["_last_vol"] = volume
+                m = q.get("minute")
+                if not m or m[0] != minute_start:
+                    m = [minute_start, price, price, price, price, delta]
+                else:
+                    m = list(m)
+                    m[2], m[3], m[4] = max(m[2], price), min(m[3], price), price
+                    m[5] = (m[5] or 0) + delta
+                q["minute"] = m
+                q["price"] = price
+                if t.get("depth"):
+                    q["depth"] = t["depth"]
+                buy = (t.get("depth") or {}).get("buy") or []
+                sell = (t.get("depth") or {}).get("sell") or []
+                q["bid"] = num(buy[0].get("price")) if buy else None
+                q["ask"] = num(sell[0].get("price")) if sell else None
+                q["bidSize"] = num(buy[0].get("quantity"), 0) if buy else 0
+                q["askSize"] = num(sell[0].get("quantity"), 0) if sell else 0
+                if q["bid"] is None:
+                    q["bid"] = round(price - tick_size, 10)
+                if q["ask"] is None:
+                    q["ask"] = round(price + tick_size, 10)
+
+                for name in targets:
+                    if name not in self.subscribed:
+                        continue
+                    last = self.quotes.get(name, {}).get("_last_sent") or 0
+                    if not self.quote_interval or now_ms - last >= self.quote_interval:
+                        # Queued, not sent: the per-second budget below decides which of this frame's
+                        # candidates go out. Every name sharing the token gets the same price.
+                        quote_candidates.append((name, now_ms, {"jsonrpc": "2.0", "method": "data.quote",
+                                                                "params": self._quote_of(name, q)}))
+                    else:
+                        self._perf["skipped"] += 1
+                if ticker in self.watched or ticker in self.watched_depth:
+                    self._perf["bquotes"] += 1
+                    bid, ask = self._bid_ask(q, tick_size)
+                    messages.append({"jsonrpc": "2.0", "method": "broker.quote",
+                                     "params": {"ticker": ticker, "bid": bid, "ask": ask, "last": price}})
+                oi = t.get("oi")
+                if wanted_series:
+                    stamp = now // 60 * 60
+                    for series_ticker in wanted_series:
+                        series = self._series_row(series_ticker)
+                        if not series:
+                            continue
+                        row, name = series
+                        if name == "OI":
+                            if oi is None:
+                                continue
+                            values = [oi, oi, oi, oi, 0]
+                            fields = [{"name": "Open Interest", "value": oi},
+                                      {"name": "OI day high", "value": t.get("oi_day_high")},
+                                      {"name": "OI day low", "value": t.get("oi_day_low")}]
+                        else:
+                            values = self.customone_values(now)
+                            fields = [{"name": f"Custom {i + 1}", "value": v} for i, v in enumerate(values)]
+                        oq = self.quotes.setdefault(series_ticker, {})
+                        oq["minute"] = [stamp] + values
+                        oq["day"] = [ist_midnight(now)] + values
+                        oq["price"] = values[3]
+                        oq["fields"] = fields
+                        self._perf["quotes"] += 1
+                        messages.append({"jsonrpc": "2.0", "method": "data.quote",
+                                         "params": self._quote_of(series_ticker, oq)})
+                if ticker in self.watched_depth:
+                    self._perf["depth"] += 1
+                    depth = q.get("depth") or {}
+                    messages.append({"jsonrpc": "2.0", "method": "broker.depth",
+                                     "params": {
+                                         "ticker": ticker, "snapshot": True,
+                                         "bids": [{"price": l["price"], "qty": l["quantity"]}
+                                                  for l in (depth.get("buy") or [])[:5]],
+                                         "asks": [{"price": l["price"], "qty": l["quantity"]}
+                                                  for l in (depth.get("sell") or [])[:5]],
+                                     }})
+        if quote_candidates:
+            if self.max_quotes_per_second > 0:
+                mono = time.monotonic()
+                self._quote_tokens = min(float(self.max_quotes_per_second),
+                                         self._quote_tokens + max(0.0, mono - self._quote_refill_at)
+                                         * self.max_quotes_per_second)
+                self._quote_refill_at = mono
+                # Oldest-sent first: a symbol the budget dropped gets priority in the next frame. A full watchlist
+                # then rotates instead of the same liquid symbols taking every slot.
+                quote_candidates.sort(key=lambda c: self.quotes.get(c[0], {}).get("_last_sent", 0))
+                allow = min(len(quote_candidates), int(self._quote_tokens))
+                for ticker, stamp, msg in quote_candidates[:allow]:
+                    self._quote_tokens -= 1
+                    self.quotes[ticker]["_last_sent"] = stamp
+                    self._perf["quotes"] += 1
+                    messages.append(msg)
+                self._perf["budget_skipped"] += len(quote_candidates) - allow
+            else:
+                for ticker, stamp, msg in quote_candidates:
+                    self.quotes[ticker]["_last_sent"] = stamp
+                    self._perf["quotes"] += 1
+                    messages.append(msg)
+        if p and p.alive and messages:
+            self._perf["batches"] += 1
+            p.send_many(messages)
+
+    # ── market data ──
+
+    @staticmethod
+    def _date_text(ts):
+        return urllib.parse.quote(datetime.fromtimestamp(ts, TZ_IST).strftime("%Y-%m-%d %H:%M:%S"), safe="")
+
+    def _history_one(self, token, interval, frm, to, oi=False, timeout=30):
+        """Price bars, or an OI series ([time, value, value, value, value]) when `oi` is set."""
+        path = (HISTORY_PATH.format(token=token, interval=interval)
+                + f"?from={self._date_text(frm)}&to={self._date_text(to)}&oi=1")
+        data = self._json(path, timeout=timeout)
+        out = []
+        for candle in (data.get("candles") or []):
+            if not isinstance(candle, list) or len(candle) < 5:
+                continue
+            try:
+                raw_time = str(candle[0])
+                try:
+                    when = datetime.fromisoformat(raw_time)  # Kite: "2026-10-22T00:00:00+0530"
+                except ValueError:
+                    when = datetime.strptime(raw_time, "%Y-%m-%d %H:%M:%S")  # older adapters
+                if when.tzinfo is None:
+                    when = when.replace(tzinfo=TZ_IST)
+                t = int(when.timestamp())
+                if interval == "day":
+                    t = ist_midnight(when.timestamp())
+                o, h, low, c = (num(candle[i]) for i in range(1, 5))
+                v = num(candle[5], 0) or 0
+            except (ValueError, TypeError):
+                continue
+            if None in (o, h, low, c):
+                continue
+            if oi:
+                value = num(candle[6], 0) or 0
+                if out and out[-1][0] == t:
+                    out[-1] = [t, value, value, value, value]
+                else:
+                    out.append([t, value, value, value, value])
+            elif out and out[-1][0] == t:
+                out[-1] = [t, out[-1][1], max(out[-1][2], h), min(out[-1][3], low), c,
+                           (out[-1][5] or 0) + v]
+            else:
+                out.append([t, o, h, low, c, int(v)])
+        out.sort(key=lambda b: b[0])
+        return out
 
 class ZerodhaWS:
     """Minimal Kite ticker over stdlib socket: handshake, masked client frames, binary packet parsing.

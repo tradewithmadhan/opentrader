@@ -482,7 +482,6 @@ class Cache(unittest.TestCase):
             first = plugin.ZerodhaSource()
             first.settings = harness.settings(fake)
             first.enctoken = harness.KEY
-            first.exchanges = first.settings["exchanges"].split(",")
             first._master_url_override = fake.master_url
             self.assertEqual(len(first.instruments.ensure()), len(fake_kite.MASTER_ROWS))
             self.assertEqual(fake.count("/instruments"), 1)
@@ -490,7 +489,6 @@ class Cache(unittest.TestCase):
             second = plugin.ZerodhaSource()
             second.settings = harness.settings(fake)
             second.enctoken = harness.KEY
-            second.exchanges = second.settings["exchanges"].split(",")
             second._master_url_override = fake.master_url
             self.assertEqual(len(second.instruments.ensure()), len(fake_kite.MASTER_ROWS))
             self.assertEqual(fake.count("/instruments"), 1, "the second start re-reads the cached master")

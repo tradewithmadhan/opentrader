@@ -11,14 +11,6 @@
   "settings": [
     { "key": "enctoken", "label": "Enctoken", "type": "text", "default": "",
       "help": "Log in at kite.zerodha.com and copy the 'enctoken' cookie." },
-    { "key": "exchanges", "label": "Segments to serve", "type": "text",
-      "default": "NSE,BSE,NFO,BFO,CDS,BCD,MCX,NCO,NSE_INDEX,BSE_INDEX,MCX_INDEX,GLOBAL_INDEX" },
-    { "key": "product", "label": "Default product", "type": "select", "default": "MIS",
-      "options": [
-        { "value": "MIS", "label": "MIS (intraday)" },
-        { "value": "CNC", "label": "CNC (delivery)" },
-        { "value": "NRML", "label": "NRML (carry forward)" }
-      ] },
     { "key": "quoteIntervalMs", "label": "Minimum ms between a symbol's chart updates", "type": "text", "default": "0" },
     { "key": "maxQuotesPerSecond", "label": "Maximum chart quote updates per second", "type": "text", "default": "200" },
     { "key": "logApi", "label": "Log REST/API to file", "type": "bool", "default": "true" },
