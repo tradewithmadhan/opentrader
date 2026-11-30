@@ -1,0 +1,50 @@
+{
+  "id": "zerodha-enctoken",
+  "name": "Zerodha (enctoken)",
+  "version": "0.7.8",
+  "publisher": "tradewithmadhan",
+  "description": "Your Zerodha Kite account's market data on the charts: instruments, history and live ticks from the personal API and the Kite ticker, using a browser enctoken.",
+  "api": 12,
+  "provides": ["datafeed", "broker"],
+  "exchanges": ["NSE", "BSE", "NFO", "BFO", "CDS", "BCD", "MCX", "NCO", "NSE_INDEX", "BSE_INDEX", "MCX_INDEX", "GLOBAL_INDEX"],
+  "runtime": { "type": "process", "entry": "bin/zerodha-enctoken.exe", "args": [] },
+  "settings": [
+    { "key": "enctoken", "label": "Enctoken", "type": "password", "default": "",
+      "help": "Log in at kite.zerodha.com in your browser, then copy the value of the 'enctoken' cookie. It is kept in the system credential store, never shown again and never printed to the log." },
+    { "key": "exchanges", "label": "Segments to serve", "type": "text",
+      "default": "NSE,BSE,NFO,BFO,CDS,BCD,MCX,NCO,NSE_INDEX,BSE_INDEX,MCX_INDEX,GLOBAL_INDEX",
+      "help": "Comma-separated Kite segments. Remove any your account does not have; symbols of the others are not served." },
+    { "key": "product", "label": "Default product", "type": "select", "default": "MIS",
+      "options": [
+        { "value": "MIS", "label": "MIS (intraday)" },
+        { "value": "CNC", "label": "CNC (delivery)" },
+        { "value": "NRML", "label": "NRML (carry forward)" }
+      ],
+      "help": "The product an order starts from. The order ticket picks one per order (MIS/CNC on cash, MIS/NRML on derivatives) and remembers the last pick." },
+    { "key": "quoteIntervalMs", "label": "Minimum ms between a symbol's chart updates", "type": "text", "default": "0",
+      "help": "0 sends every tick (default). With a large watchlist, 100–250 ms keeps charts smooth and cuts the message rate; the order ticket and DOM still get every tick." },
+    { "key": "maxQuotesPerSecond", "label": "Maximum chart quote updates per second", "type": "text", "default": "200",
+      "help": "Total budget for chart/watchlist quotes across all symbols (default 200). Stops a watchlist of thousands of symbols flooding the app. 0 disables the budget. The order ticket and DOM are not counted." },
+    { "key": "logApi", "label": "Log REST/API to file", "type": "bool", "default": "true",
+      "help": "Writes settings, history, books and order commands to zerodha-api.log in the plugin data folder. The enctoken is never written." },
+    { "key": "logWs", "label": "Log WebSocket to file", "type": "bool", "default": "true",
+      "help": "Writes stream connect/reconnect and subscription summary lines to zerodha-ws.log." },
+    { "key": "logNse", "label": "Log NSE requests to file", "type": "bool", "default": "true",
+      "help": "Writes every NSE report check (listing CSVs and Price Band Hitters, with HTTP status and timing) to zerodha-nse.log." },
+    { "key": "toastPosition", "label": "Toast position", "type": "select", "default": "top-right",
+      "options": [
+        { "value": "top-left", "label": "Top left" }, { "value": "top-center", "label": "Top center" },
+        { "value": "top-right", "label": "Top right" }, { "value": "bottom-left", "label": "Bottom left" },
+        { "value": "bottom-center", "label": "Bottom center" }, { "value": "bottom-right", "label": "Bottom right" }
+      ],
+      "help": "Where this plugin's toasts ask to appear; the app's own toast setting can still override it." },
+    { "key": "pluginDataUrl", "label": "Remote plugin data folder URL", "type": "text", "default": "",
+      "help": "Raw folder URL holding scripts.json and/or watchlists.json (e.g. GitHub raw .../plugin-indicators/). Each file is optional; both are checked at start and every interval. Missing or unchanged files are ignored." },
+    { "key": "scriptPollSec", "label": "Remote indicators check interval (seconds)", "type": "text", "default": "300",
+      "help": "Minimum 60 seconds. No notification is sent when the remote list is unchanged." },
+    { "key": "logDebug", "label": "Log verbose details", "type": "bool", "default": "false",
+      "help": "Also logs every broker.state push and stream subscription detail to zerodha-api.log." }
+  ],
+  "homepage": "https://github.com/tradewithmadhan/opentrader",
+  "platforms": ["windows"]
+}
