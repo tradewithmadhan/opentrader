@@ -8,6 +8,7 @@ from datetime import timedelta
 
 import fake_kite
 import harness
+import kiteenctoken
 import plugin
 
 
@@ -146,7 +147,8 @@ class SearchAndInfo(unittest.TestCase):
         self.assertNotIn("1S", info["intervals"], "no one-second history source")
         self.assertEqual(info["history"]["day"], 10950)
         self.assertEqual(info["history"]["minute"], plugin.HISTORY_DAYS_MAX["minute"])
-        self.assertEqual(self.source.symbol_info("NCO:GOLD")["history"], {"day": 10950})
+        self.assertEqual(self.source.symbol_info("NCO:GOLD")["history"],
+                         dict(plugin.HISTORY_DAYS_MAX))
         self.assertEqual(self.source.symbol_info("NFO:NIFTY25NOVFUT")["pointValue"], 75)
         self.assertEqual(self.source.symbol_info("NSE_INDEX:NIFTY")["type"], "index")
 
@@ -186,7 +188,7 @@ class Headers(unittest.TestCase):
             source._json("/oms/user/margins")
             oms = fake.sent("/oms/user/margins", "GET")[0]
             self.assertEqual(oms["headers"]["user-agent"], plugin.BROWSER_UA)
-            self.assertEqual(oms["headers"]["x-kite-version"], plugin.KITE_VERSION)
+            self.assertEqual(oms["headers"]["x-kite-version"], kiteenctoken.KITE_VERSION)
             self.assertEqual(oms["headers"]["x-kite-userid"], "FAKE123")
             self.assertNotIn("opentrader", oms["headers"]["user-agent"].lower())
             self.assertEqual(oms["headers"]["sec-fetch-site"], "same-origin")
@@ -297,14 +299,14 @@ class CompanyInfo(unittest.TestCase):
 
 
 class Nco(unittest.TestCase):
-    def test_nco_offers_only_daily_intervals(self):
+    def test_nco_offers_the_same_intervals_as_other_segments(self):
         rows = fake_kite.MASTER_ROWS + [fake_kite.row(268, "NCO", "GOLD", "GOLD", "EQ")]
         fake = fake_kite.FakeKite(rows=rows)
         try:
             source = harness.make_source(fake)
             info = source.symbol_info("NCO:GOLD")
-            self.assertEqual(info["intervals"], ["1D"])
-            self.assertEqual(info["history"], {"day": 10950})
+            self.assertEqual(info["intervals"], plugin.SERVED_INTERVALS)
+            self.assertEqual(info["history"], dict(plugin.HISTORY_DAYS_MAX))
             self.assertEqual(source.symbol_info("NSE:RELIANCE")["intervals"],
                              plugin.SERVED_INTERVALS)
         finally:

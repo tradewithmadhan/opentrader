@@ -798,7 +798,7 @@ class NseDataMixin:
 
         NSE equities get min(plugin.HISTORY_DAYS_MAX, days since their DATE OF LISTING) from the listing lists loaded by
         _load_listings(), so an IPO listed last month declares 30 days instead of 30 years. Other exchanges and
-        symbols with no listing row get the maxima. NCO has no minute history at Kite, so only `day` is declared.
+        symbols with no listing row get the maxima.
         """
         listed = None
         if row["exchange"] == "NSE":
@@ -808,8 +808,6 @@ class NseDataMixin:
                 listed = max(1, int((time.time() - when) / 86400))
         day = min(_core().HISTORY_DAYS_MAX["day"], listed) if listed else _core().HISTORY_DAYS_MAX["day"]
         minute = min(_core().HISTORY_DAYS_MAX["minute"], listed) if listed else _core().HISTORY_DAYS_MAX["minute"]
-        if row["exchange"] == "NCO":
-            return {"day": day}
         return {"minute": minute, "day": day}
 
 

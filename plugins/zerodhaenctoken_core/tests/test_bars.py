@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import fake_kite
 import harness
+import kiteenctoken
 import plugin
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -209,7 +210,7 @@ class Events(unittest.TestCase):
             app.on_notification("data.subscribe", {"tickers": ["NFO:NIFTY25NOVFUT_OI"]})
             self.assertIn("NFO:NIFTY25NOVFUT_OI", source.oi_subscribed)
             packet = fake_kite.FakeWs.packet_full(779521, 250.0, oi=12345)
-            tick = plugin.ZerodhaWS._parse_packet(packet, 100)
+            tick = kiteenctoken.ZerodhaWS._parse_packet(packet, 100)
             self.assertEqual(tick["oi"], 12345)
             source.on_ticks([tick])
             oi_quotes = [q for q in app.sock.payloads("data.quote")
@@ -289,7 +290,7 @@ class Seconds(unittest.TestCase):
             for resolution, days in (("1", 60), ("60", 400), ("120", 400), ("5S", 2)):
                 frm = int((to - timedelta(days=200)).timestamp())
                 source.bars("NSE:RELIANCE", resolution, frm, int(to.timestamp()), 10)
-                req = fake.sent("/oms/instruments/historical/738561/" + plugin.INTERVALS[resolution])[-1]
+                req = fake.sent("/oms/instruments/historical/738561/" + kiteenctoken.INTERVALS[resolution])[-1]
                 asked = datetime.strptime(urllib.parse.unquote(req["query"]["from"]),
                                           "%Y-%m-%d %H:%M:%S").replace(tzinfo=IST)
                 self.assertLessEqual((to - asked).days, days + 1)

@@ -35,15 +35,10 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import nse
-from kiteenctoken import (AuthError, CHUNK_DAYS, DEFAULT_API_URL,
-                         DEFAULT_MASTER_URL, DEFAULT_WS_URL, HISTORY_DAYS_MAX,
-                         HISTORY_PATH, HOUR_INTERVALS, INDEX_EXCHANGES, INTERVALS, KINDS,
-                         KITE_API_HOST, KITE_ORIGIN, KITE_REFERER, KITE_VERSION, KITE_WEB_HOST,
-                         KiteBrokerMixin, KiteTransportMixin, MASTER_CACHE_VERSION, MAX_DAILY_PAGES, NSE_INDEX_NAMES,
-                         BSE_INDEX_NAMES, GLOBAL_INDEX_NAMES, PluginError, PROFILE_PATH,
-                         SECOND_INTERVALS, SERVED_INTERVALS, divisor_for_exchange,
-                         num, parse_master_csv,
-                         BROWSER_HEADERS, BROWSER_UA, ZerodhaWS)
+from kiteenctoken import (AuthError, Broker, BROWSER_UA, CHUNK_DAYS, CONTINUOUS_SUFFIX,
+                         HISTORY_DAYS_MAX,
+                         HOUR_INTERVALS, MASTER_CACHE_VERSION, MAX_DAILY_PAGES, PluginError,
+                         SECOND_INTERVALS, SERVED_INTERVALS, num, parse_master_csv)
 from companymeta import CompanyMetaMixin
 from nse import NseDataMixin, PRICE_BAND_POLL_SEC
 
@@ -174,7 +169,8 @@ class Instruments:
         self.by_key = {}
         self.by_token = {}
         self.token_meta = {}
-        # Continuous futures: synthetic `<ROOT>1!` → the front contract, plus token → app symbols for quotes.
+        # Continuous futures: synthetic `<ROOT><suffix>` → the front contract (suffix from the broker),
+        # plus token → app symbols for quotes.
         self.continuous = {}
         self.token_aliases = {}
         self.catalog = None
@@ -247,7 +243,7 @@ class Instruments:
                 self.by_token = {r["token"]: r for r in rows}
                 # Hot path: the tick thread reads this on every packet without taking the instruments lock.
                 self.token_meta = {r["token"]: (f"{r['exchange']}:{r['ticker']}", r["tick"]) for r in rows}
-                self._build_continuous(rows)
+                Broker.build_continuous(self, rows)
                 self.catalog = None
                 self.day = today
                 self.source.log(f"instrument master: {len(rows)} rows ready")
@@ -266,42 +262,6 @@ class Instruments:
                 event, self.loading = self.loading, None
             event.set()
         return self.rows
-
-    def _build_continuous(self, rows):
-        """One synthetic `<ROOT>1!` symbol per NFO root with more than one expiry (TradingView style)."""
-        self.continuous = {}
-        self.token_aliases = {}
-        today = datetime.now(TZ_IST).date()
-        by_root = {}
-        for row in rows:
-            if row["exchange"] != "NFO" or row.get("type") != "futures" or not row.get("expiry"):
-                continue
-            try:
-                expiry = date.fromisoformat(row["expiry"])
-            except (ValueError, TypeError):
-                continue
-            root = str(row.get("name") or "").strip().upper()
-            if root.isalnum():
-                by_root.setdefault(root, []).append((expiry, row))
-        for root, entries in by_root.items():
-            if len({e[0] for e in entries}) < 2:
-                continue
-            entries.sort(key=lambda e: (e[0], e[1]["ticker"]))
-            upcoming = [e for e in entries if e[0] >= today] or entries
-            expiry, front = upcoming[0]
-            symbol = f"{root}1!"
-            synthetic = dict(front)
-            synthetic.update({"symbol": symbol, "name": root,
-                              "description": f"{root} Continuous Future", "continuous": True,
-                              "root": root, "expiration": expiry.isoformat()})
-            with self.lock:
-                self.by_key[("NFO", symbol)] = synthetic
-            whole = f"NFO:{symbol}"
-            self.continuous[whole] = front["ticker"]
-            aliases = self.token_aliases.setdefault(front["token"], [])
-            for name in (whole, f"NFO:{front['symbol']}"):
-                if name not in aliases:
-                    aliases.append(name)
 
     def row(self, ticker):
         """The row of a whole symbol ("NSE:RELIANCE"), or None."""
@@ -373,7 +333,7 @@ class Instruments:
         tiers = ({}, {}, {})
         for ticker_up, name_up, whole, kind, description, searchable, continuous in self.catalog_get():
             exchange = whole.split(":", 1)[0]
-            if exchange not in exchanges or (continuous and "1!" not in q):
+            if exchange not in exchanges or (continuous and CONTINUOUS_SUFFIX not in q):
                 continue
             hit = (ticker_up, whole, kind, description)
             if q and ticker_up.startswith(q):
@@ -406,7 +366,7 @@ class Instruments:
 
 
 
-class ZerodhaSource(CompanyMetaMixin, NseDataMixin, KiteBrokerMixin, KiteTransportMixin):
+class ZerodhaSource(CompanyMetaMixin, NseDataMixin, Broker):
     # ── the source you replace: every method is called from an app request; keep the return shapes ──
     def __init__(self):
         self.plugin = None
@@ -1175,9 +1135,7 @@ class ZerodhaSource(CompanyMetaMixin, NseDataMixin, KiteBrokerMixin, KiteTranspo
             "pricescale": scale,
             "minmov": 1,
             "pointValue": row["lot"],
-            # Kite's personal API serves no minute bars for NCO: offer only days (weeks/months are built by the
-            # app) so the chart doesn't keep asking for an interval the source cannot answer.
-            "intervals": ["1D"] if exchange == "NCO" else list(SERVED_INTERVALS),
+            "intervals": list(SERVED_INTERVALS),
         }
         # API 9/10: a continuous future trades as its front contract. Scripts read syminfo.root for every
         # symbol (the underlying for derivatives, the symbol itself otherwise) and the expiry of derivatives.
@@ -1209,7 +1167,7 @@ class ZerodhaSource(CompanyMetaMixin, NseDataMixin, KiteBrokerMixin, KiteTranspo
         try:
             info["history"] = self._history_depth(row, listings)
         except Exception:  # noqa: BLE001
-            info["history"] = dict(HISTORY_DAYS_MAX) if exchange != "NCO" else {"day": HISTORY_DAYS_MAX["day"]}
+            info["history"] = dict(HISTORY_DAYS_MAX)
         try:
             info["series"] = self.series_for(row)
             listed = self._listed_text(row["ticker"], listings) if exchange == "NSE" else None

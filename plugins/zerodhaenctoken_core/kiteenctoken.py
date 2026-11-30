@@ -19,7 +19,7 @@ import struct
 import urllib.parse
 import threading
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 TZ_IST = timezone(timedelta(hours=5, minutes=30), "Asia/Kolkata")
 
@@ -58,6 +58,7 @@ HISTORY_DAYS_MAX = {"minute": 10950, "day": 10950}
 
 # Bump only when parse_master_csv's output shape changes; not on every plugin release (the master is 31 MB).
 MASTER_CACHE_VERSION = 1
+CONTINUOUS_SUFFIX = "1!"  # TradingView-style synthetic futures
 
 DEFAULT_EXCHANGES = "NSE,BSE,NFO,BFO,CDS,BCD,MCX,NCO,NSE_INDEX,BSE_INDEX,MCX_INDEX,GLOBAL_INDEX"
 
@@ -1173,6 +1174,48 @@ class KiteTransportMixin:
                 out.append([t, o, h, low, c, int(v)])
         out.sort(key=lambda b: b[0])
         return out
+
+
+class Broker(KiteBrokerMixin, KiteTransportMixin):
+    """The one base the plugin core needs from this broker."""
+
+
+    @staticmethod
+    def build_continuous(instruments, rows):
+        """One synthetic `<ROOT>1!` symbol per NFO root with more than one expiry (TradingView style)."""
+        instruments.continuous = {}
+        instruments.token_aliases = {}
+        today = datetime.now(TZ_IST).date()
+        by_root = {}
+        for row in rows:
+            if row["exchange"] != "NFO" or row.get("type") != "futures" or not row.get("expiry"):
+                continue
+            try:
+                expiry = date.fromisoformat(row["expiry"])
+            except (ValueError, TypeError):
+                continue
+            root = str(row.get("name") or "").strip().upper()
+            if root.isalnum():
+                by_root.setdefault(root, []).append((expiry, row))
+        for root, entries in by_root.items():
+            if len({e[0] for e in entries}) < 2:
+                continue
+            entries.sort(key=lambda e: (e[0], e[1]["ticker"]))
+            upcoming = [e for e in entries if e[0] >= today] or entries
+            expiry, front = upcoming[0]
+            symbol = f"{root}{CONTINUOUS_SUFFIX}"
+            synthetic = dict(front)
+            synthetic.update({"symbol": symbol, "name": root,
+                              "description": f"{root} Continuous Future", "continuous": True,
+                              "root": root, "expiration": expiry.isoformat()})
+            with instruments.lock:
+                instruments.by_key[("NFO", symbol)] = synthetic
+            whole = f"NFO:{symbol}"
+            instruments.continuous[whole] = front["ticker"]
+            aliases = instruments.token_aliases.setdefault(front["token"], [])
+            for name in (whole, f"NFO:{front['symbol']}"):
+                if name not in aliases:
+                    aliases.append(name)
 
 class ZerodhaWS:
     """Minimal Kite ticker over stdlib socket: handshake, masked client frames, binary packet parsing.
