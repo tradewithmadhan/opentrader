@@ -33,7 +33,8 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import nse
-from kiteenctoken import (AuthError, Broker, BROWSER_UA, CHUNK_DAYS, CONTINUOUS_SUFFIX, Identity, stream_stats, wire_id,
+from httpcommon import BROWSER_UA
+from kiteenctoken import (AuthError, Broker, CHUNK_DAYS, CONTINUOUS_SUFFIX, Identity, stream_stats, wire_id,
                          HISTORY_DAYS_MAX,
                          HOUR_INTERVALS, MASTER_CACHE_VERSION, MAX_DAILY_PAGES, PluginError,
                          SECOND_INTERVALS, SERVED_INTERVALS, num, parse_master_csv)

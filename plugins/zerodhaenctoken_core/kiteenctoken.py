@@ -17,6 +17,7 @@ import socket
 import ssl
 import struct
 import urllib.parse
+from httpcommon import BROWSER_UA
 import threading
 import time
 from datetime import date, datetime, timedelta, timezone
@@ -827,8 +828,6 @@ class KiteBrokerMixin:
 # ── Kite's binary ticker stream (broker-specific protocol) ──
 # Kite's own web app talks to these endpoints from a browser session. Send the ordinary browser headers
 # alongside the enctoken so the requests read as that same logged-in session, not as an unnamed script.
-BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-              "(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36")
 # The ordinary CORS/client-hint headers the Kite web app sends on its own /oms calls. No Cookie header and no
 # Cloudflare clearance token: the enctoken in Authorization is the session, and those cookies cannot be copied
 # reliably (and must never be logged).
