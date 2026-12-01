@@ -1,5 +1,7 @@
 # Bug report — for filing on deepentropy/opentrader
 
+> **FIXED upstream** in `1049d332 / 428` (issue #428), adopted in this fork. Kept for reference.
+
 > **Filed** as [deepentropy/opentrader#428](https://github.com/deepentropy/opentrader/issues/428) on 29/11/2026 (approved by the user). Kept for reference; update this file if upstream fixes it.
 
 Title of the issue: **Symbol search keeps a removed or disabled data plugin's recent symbols**

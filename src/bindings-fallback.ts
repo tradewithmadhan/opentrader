@@ -341,6 +341,8 @@ export type PluginInfo = {
   savedSecrets: string[];
   /** Plugin API 3: what the user turned off of chart data / trading. */
   off: Capability[];
+  /** The exchanges a data plugin serves (Plugin API 12). */
+  serving: string[];
   /** The files the installation copied outside the plugin's folder. */
   copied: string[];
   /** A broker plugin's tickers for chart symbols ("NASDAQ:AAPL" → "AAPL.US"). */
@@ -758,8 +760,8 @@ export const commands: {
   localModelRemove(): Promise<CommandResult<void>>;
   localSeriesList(): Promise<CommandResult<LocalSeries[]>>;
   localSeriesSave(meta: LocalSeries, rows: number[]): Promise<CommandResult<void>>;
-  localSeriesRead(name: string): Promise<CommandResult<number[]>>;
-  localSeriesDelete(name: string): Promise<CommandResult<void>>;
+  localSeriesRead(name: string, base: string): Promise<CommandResult<number[]>>;
+  localSeriesDelete(name: string, base: string | null): Promise<CommandResult<void>>;
   localSeriesRename(from: string, target: string): Promise<CommandResult<void>>;
   localFolderScan(folder: string): Promise<CommandResult<FolderFile[]>>;
   localFolderRead(folder: string, file: string): Promise<CommandResult<string>>;
@@ -854,8 +856,8 @@ export const commands: {
   localModelRemove(): Promise<CommandResult<void>>;
   localSeriesList(): Promise<CommandResult<LocalSeries[]>>;
   localSeriesSave(meta: LocalSeries, rows: number[]): Promise<CommandResult<void>>;
-  localSeriesRead(name: string): Promise<CommandResult<number[]>>;
-  localSeriesDelete(name: string): Promise<CommandResult<void>>;
+  localSeriesRead(name: string, base: string): Promise<CommandResult<number[]>>;
+  localSeriesDelete(name: string, base: string | null): Promise<CommandResult<void>>;
   localSeriesRename(from: string, target: string): Promise<CommandResult<void>>;
   localFolderScan(folder: string): Promise<CommandResult<FolderFile[]>>;
   localFolderRead(folder: string, file: string): Promise<CommandResult<string>>;

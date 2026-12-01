@@ -1,5 +1,7 @@
 # Bug report — for filing on deepentropy/opentrader
 
+> **FIXED upstream** in `c9b5eb68 / 429` (issue #429), adopted in this fork. Kept for reference.
+
 > **Filed** as [deepentropy/opentrader#429](https://github.com/deepentropy/opentrader/issues/429) on 29/11/2026 (approved by the user). Kept for reference; update this file if upstream fixes it.
 
 Title of the issue: **Second-family charts ask for a wall-clock window that contains no session on weekends and holidays**

@@ -36,13 +36,16 @@ Compare with `git diff upstream/main HEAD`.
 | `issues/fixed_dom-ladder-broker-depth.md` | 1085fca3 OpenAlgo 0.1.27: send broker.depth snapshots on upstream's protocol | fork-only / no upstream history |
 | `issues/fixed_expose-chart-primitives-to-scripts.md` | d1edcde7 Scripts: the bars in view, the chart type, drawings pinned to the pane<br>7218e3e9 oakscriptjs 0.20.0, lightweight-charts-indicators 0.27.0 | fork-only / no upstream history |
 | `issues/fixed_indicator-settings-dropdown-after-moving-dialog.md` | d8bce6f3 Dialogs: drop-downs open under their button after the dialog is moved | fork-only / no upstream history |
+| `issues/fixed_indicator-table-overlaps-lower-pane.md` | c682c3d7 A script's table is cut at its pane's edges instead of covering the pane below | fork-only / no upstream history |
 | `issues/fixed_maximized-chart-resets-on-tab-switch.md` | a639bbcd Charts: each tab keeps its maximized chart across tab switches | fork-only / no upstream history |
 | `issues/fixed_order-drag-modify-not-working.md` | 1085fca3 OpenAlgo 0.1.27: send broker.depth snapshots on upstream's protocol<br>84c88327 Rename fixed upstream issue drafts with fixed_ prefix | fork-only / no upstream history |
 | `issues/fixed_order-ticket-product-selection.md` | 84c88327 Rename fixed upstream issue drafts with fixed_ prefix | fork-only / no upstream history |
 | `issues/fixed_other-symbol-lower-timeframe-bars-never-extend.md` | 4c4516c4 Scripts: lower-timeframe bars follow the chart back on scroll-back | fork-only / no upstream history |
 | `issues/fixed_pass-symbol-metadata-to-scripts.md` | c70a9458 Scripts read every syminfo field and the symbol's dividends, splits and earnings | fork-only / no upstream history |
 | `issues/fixed_pine-style-input-widgets-for-scripts.md` | 5e110caa Script settings: timeframe drop-down, symbol search, text area, choice lists for numbers and enums | fork-only / no upstream history |
+| `issues/fixed_plugin-recent-symbols-stale.md` | 1049d332 Symbol search leaves out the recent symbols of a data plugin turned off, removed or replaced | fork-only / no upstream history |
 | `issues/fixed_plugin-seconds-bars-not-live.md` | 179426ac Plugins: seconds bars update live from the plugin's quotes, on charts and in scripts | fork-only / no upstream history |
+| `issues/fixed_plugin-seconds-holiday-window.md` | c9b5eb68 Seconds charts show the last session on weekends, Mondays and after holidays | fork-only / no upstream history |
 | `issues/fixed_plugin-startup-data-not-loading.md` | 1085fca3 OpenAlgo 0.1.27: send broker.depth snapshots on upstream's protocol | fork-only / no upstream history |
 | `issues/fixed_plugin-watchlist-favorites-lost-on-restart.md` | 25774ac8 Plugin watchlists keep their favourite while the plugin waits for its login | fork-only / no upstream history |
 | `issues/fixed_script-editor-open-my-scripts-menu.md` | cff88899 Script editor: Open script… lists every saved script | fork-only / no upstream history |
@@ -52,6 +55,7 @@ Compare with `git diff upstream/main HEAD`.
 | `issues/fixed_upstream-broker-plugin-host-gaps.md` | 84c88327 Rename fixed upstream issue drafts with fixed_ prefix | fork-only / no upstream history |
 | `issues/fixed_upstream-openalgo-plugin-changes.md` | 84c88327 Rename fixed upstream issue drafts with fixed_ prefix | fork-only / no upstream history |
 | `issues/fixed_upstream-plugin-multi-exchange.md` | 84c88327 Rename fixed upstream issue drafts with fixed_ prefix | fork-only / no upstream history |
+| `issues/fixed_volume-footprint-finest-subbar-data.md` | ce527802 Volume footprint: built from the finest intrabar data the symbol has | fork-only / no upstream history |
 | `issues/openalgo-plugin-changes-0.1.1-0.1.8.md` | — | fork-only / no upstream history |
 | `plugins/openalgo/.gitignore` | — | fork-only / no upstream history |
 | `plugins/openalgo/README.md` | 1085fca3 OpenAlgo 0.1.27: send broker.depth snapshots on upstream's protocol<br>643ba2b7 Show the broker's five-level book in the DOM ladder<br>c348c6f2 OpenAlgo 0.1.25: subscribe to the five-level depth stream (real bid / ask) | fork-only / no upstream history |
