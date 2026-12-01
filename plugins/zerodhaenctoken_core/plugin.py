@@ -56,7 +56,7 @@ def _ipv4_first_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
 
 socket.getaddrinfo = _ipv4_first_getaddrinfo
 
-PLUGIN_VERSION = "0.7.8"
+PLUGIN_VERSION = "0.8.0"
 # Plugin API 12: 3 = password settings / data folder / prompts / provides, 4 = data.watchlists,
 # 5 = data.events, 6 = extra series (OI) and instrument values (fields), 7 = broker pages (Holdings),
 # 8 = data.symbolInfoChanged, plugin.toast and data.scripts, 9 = tradeTicker (continuous futures),
@@ -367,7 +367,6 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
         self.plugin = None
         self.lock = threading.RLock()
         self.settings = {}
-        self.enctoken = ""
         self.user_id = ""
         # API 12 clock: computer time + the app's offset, plus a server time read from HTTP Date headers.
         self.clock_offset_ms = 0.0
@@ -381,7 +380,6 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
         self.ws = None
         self.ws_generation = 0
         self.awaiting_token = False
-        self.prompt_id = "enctoken-refresh"
         # ── broker (phase 2) ──
         self.broker_enabled = False
         self.watched = set()  # broker.watchQuote — ticket bid/ask
@@ -558,18 +556,13 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
                 p.notify("data.serverTime", {"time": int(ms)})
 
     # ── settings and logging ──
-    @staticmethod
-    def clean_token(value):
-        """A pasted credential may arrive with surrounding quotes; strip whitespace and one matching pair."""
-        text = str(value or "").strip()
-        if len(text) >= 2 and text[0] == text[-1] and text[0] in ('"', "'"):
-            text = text[1:-1].strip()
-        return text
-
     def clean(self, text):
-        """A message with the credential removed (nothing secret reaches the log)."""
+        """Remove every current secret by value — the broker owns their names and count."""
         s = str(text)
-        return s.replace(self.enctoken, "…") if self.enctoken and self.enctoken in s else s
+        for secret in self.secret_values():
+            if secret and len(secret) >= 6:  # a short value would mangle unrelated log text
+                s = s.replace(secret, "…")
+        return s
 
     def _log_enabled(self, category):
         key = {"api": "logApi", "ws": "logWs", "debug": "logDebug", "nse": "logNse"}.get(category, "logApi")
@@ -922,9 +915,9 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
 
     def configure(self, settings, provides=None):
         with self.lock:
-            changed = settings.get("enctoken") != self.enctoken
+            changed = self.credentials_changed(settings)
             self.settings = dict(settings)
-            self.enctoken = self.clean_token(settings.get("enctoken"))
+            self.apply_credentials(settings)
             self.broker_enabled = "broker" in provides if provides is not None else self.broker_enabled
             position = str(settings.get("toastPosition", "top-right") or "").strip().lower()
             self.toast_position = position if position in TOAST_POSITIONS else "top-right"
@@ -945,7 +938,7 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
             self._quote_refill_at = time.monotonic()
             self.awaiting_token = False
             gen = self.ws_generation + 1
-        self.log(f"configure: enctoken={'set' if self.enctoken else 'empty'}, "
+        self.log(f"configure: {self.credential_state()}, "
                  f"exchanges={','.join(self.exchanges)}, "
                  f"capabilities={','.join(provides) if provides is not None else 'unchanged'}, "
                  f"broker={'on' if self.broker_enabled else 'off'}")

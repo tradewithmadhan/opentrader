@@ -281,6 +281,30 @@ class KiteBrokerMixin:
             raise PluginError(f"Resolution {resolution} is not served by Zerodha", -32602)
         return interval
 
+    # Credentials belong to the broker. Core only calls these hooks; it never names a setting.
+    enctoken = ""
+    prompt_id = "enctoken-refresh"
+
+    @staticmethod
+    def clean_credential(value):
+        """A pasted credential may arrive with surrounding quotes; strip whitespace and one matching pair."""
+        text = str(value or "").strip()
+        if len(text) >= 2 and text[0] == text[-1] and text[0] in ('"', "'"):
+            text = text[1:-1].strip()
+        return text
+
+    def apply_credentials(self, settings):
+        self.enctoken = self.clean_credential(settings.get("enctoken"))
+
+    def credentials_changed(self, settings):
+        return self.clean_credential(settings.get("enctoken")) != getattr(self, "enctoken", "")
+
+    def secret_values(self):
+        return (getattr(self, "enctoken", ""),)
+
+    def credential_state(self):
+        return f"enctoken={'set' if getattr(self, 'enctoken', '') else 'empty'}"
+
     def auth_failed(self):
         """A 403 on the stream: ask for a fresh enctoken instead of leaving the feed dead until a restart."""
         with self.lock:
@@ -307,7 +331,7 @@ class KiteBrokerMixin:
                 self.awaiting_token = False
                 self.log("Enctoken refresh cancelled; the stream stays stopped", "warn")
                 return
-            self.enctoken = self.clean_token(value)
+            self.enctoken = self.clean_credential(value)
             self.settings["enctoken"] = self.enctoken
             self.awaiting_token = False
             gen = self.ws_generation + 1

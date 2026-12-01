@@ -690,9 +690,9 @@ class Api8(unittest.TestCase):
 
     def test_pasted_enctoken_quotes_are_trimmed(self):
         token = "R17APWJPCxBw0MWt1bQ3OHUKzbXGVVs4ICiECpayoFYRQ=="
-        self.assertEqual(plugin.Source.clean_token(f'"{token}"'), token)
-        self.assertEqual(plugin.Source.clean_token(f" '{token}' "), token)
-        self.assertEqual(plugin.Source.clean_token(token), token)
+        self.assertEqual(plugin.Source.clean_credential(f'"{token}"'), token)
+        self.assertEqual(plugin.Source.clean_credential(f" '{token}' "), token)
+        self.assertEqual(plugin.Source.clean_credential(token), token)
 
     def test_holdings_are_offered_as_a_plugin_watchlist(self):
         fake = fake_kite.FakeKite()
