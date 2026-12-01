@@ -9,7 +9,7 @@ Mermaid; GitHub renders them inline.
 flowchart TB
     APP["OpenTrader app<br/>plugin protocol: configure, data.*, broker.*,<br/>plugin.prompt / toast / clock"]
 
-    subgraph CORE["plugin.py — core (fixed, 2,201 lines)"]
+    subgraph CORE["plugin.py — core (fixed, 1,536 lines)"]
         GW["Plugin<br/>hello · requests · notifications · toasts · prompts · clock"]
         SRC["Source<br/>composition root + settings + subscription fan-out"]
         INST["Instruments<br/>master CSV cache · continuous futures · search catalog"]
@@ -17,12 +17,12 @@ flowchart TB
     end
 
     subgraph MODULES["Swappable source modules"]
-        BROKER["kiteenctoken.py<br/>KiteBrokerMixin + ZerodhaWS<br/>URLs · caps · auth · orders · books · ticker"]
+        BROKER["kiteenctoken.py<br/>Broker · Identity · ZerodhaWS<br/>URLs · caps · auth · orders · books · ticker"]
         NSED["nse.py<br/>Session · Client · NseDataMixin<br/>reports · listings · watchlists · events"]
         META["companymeta.py<br/>CompanyMetaMixin<br/>GitHub metadata JSON · logo URL"]
     end
 
-    APP <-->|JSON-RPC over stdin/stdout| GW
+    APP <-->|JSON-RPC over TCP socket| GW
     GW --> SRC
     SRC --> INST
     SRC --> BAR
@@ -38,7 +38,8 @@ flowchart TB
     BROKER -->|REST + binary WS| KITE[("Kite<br/>kite.zerodha.com / ws.kite.trade")]
 ```
 
-The dashed arrows are Python mixins: `Source(CompanyMetaMixin, NseDataMixin, KiteBrokerMixin)`.
+The dashed arrows are Python mixins: `Source(CompanyMetaMixin, NseDataMixin, Broker)`, where `Broker`
+combines the broker's `KiteBrokerMixin` and `KiteTransportMixin`.
 The thin arrows back to the core are lazy imports (`_core()`) used only for constants and paths, so
 the frozen executable has no circular import.
 
@@ -65,8 +66,9 @@ flowchart LR
     NT --> NB
 ```
 
-`plugin.py` owns no broker URL, no NSE report and no company-source code. Settings contain only the
-enctoken, segments, product, history caps, quote budget, logging, remote scripts and toast position.
+`plugin.py` owns no broker URL, no NSE report and no company-source code. Its settings are only the
+credential, quote budget, toast position, remote-data URL, poll interval and log switches; segments,
+product and history caps are broker constants in `kiteenctoken.py`.
 
 ## 3. Startup
 
@@ -79,7 +81,7 @@ sequenceDiagram
     participant K as kiteenctoken.py / ZerodhaWS
 
     App->>P: hello + plugin.configure
-    P->>P: read enctoken, segments, product
+    P->>P: apply broker credentials and read protocol settings
     P-->>App: toast "Connected — preparing data"
     par day caches
         P->>K: fetch Kite instrument master (public CSV)
@@ -121,7 +123,7 @@ transient code. Errors: network/429/5xx → `-32005`; unknown symbol → `-32004
 
 | Task | File to change |
 |---|---|
-| Add a broker | new `<broker>.py` with a `BrokerMixin` and ticker client; change `Source` bases |
+| Add a broker | new `<broker>.py` exporting `Broker`, `Identity` and the adapter names; change the single `from kiteenctoken import ...` line |
 | Add an NSE report/list | `nse.py` `REPORTS` registry + one method in `NseDataMixin` |
 | Change company source | replace `companymeta.py` |
 | Change protocol behaviour / settings | `plugin.py` only |

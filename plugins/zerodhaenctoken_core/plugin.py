@@ -1382,11 +1382,6 @@ class Plugin:
     def log(self, message, level="info", category="api"):
         self.source.log(message, level, category)
 
-    def push_quote(self, ticker):
-        q = self.source.quote(ticker)
-        if q:
-            self.notify("data.quote", q)
-
     def push_watchlists(self):
         if self.source.send_watchlists():
             self.log(f"data.watchlists: {len(self.source.merged_watchlists())} lists")

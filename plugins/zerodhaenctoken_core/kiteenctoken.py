@@ -68,7 +68,7 @@ INTERVALS = {
     "5S": "5second", "10S": "10second", "15S": "15second", "30S": "30second", "45S": "45second",
     "1D": "day",
 }
-SECOND_INTERVALS = {"5S": 5, "10S": 10, "15S": 15, "30S": 30, "45S": 45}  # tick-built fallback only
+SECOND_INTERVALS = {"5S": 5, "10S": 10, "15S": 15, "30S": 30, "45S": 45}  # served directly by broker history
 SERVED_INTERVALS = list(INTERVALS)
 HOUR_INTERVALS = {"60minute", "2hour", "3hour", "4hour"}
 HISTORY_DAYS_MAX = {"minute": 10950, "day": 10950}

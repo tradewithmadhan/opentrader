@@ -75,9 +75,8 @@ the segment; and futures rows carry `strike = 0`, which is omitted from descript
 
 Two caveats about the source data:
 
-- **NCO** has no minute bars in Kite's personal API — only daily. NCO symbols therefore advertise only `1D`
-  (weeks/months are built by the app). NCO spot underlyings such as `NCO:GOLD` also have no history at all; use an
-  NCO future like `NCO:GOLD26DECFUT`.
+- **NCO** symbols advertise the full set of served intervals. Whether a given NCO symbol actually has history
+  is up to the broker: an empty window returns no bars (weekends and holidays are paged back).
 - **BCD** and **GLOBAL_INDEX** are declared segments but Kite's public CSV contains no rows for them on this
   account, so they show no symbols.
 
@@ -87,8 +86,8 @@ Kite's instrument master and personal API provide no logo, sector or industry �
 cash equities** the plugin fills in `name`, `sector`, `industry` and `longDescription` from one published
 `metadata.json` (raw from `dharunashokkumar/api.dharun.dev` on GitHub), downloaded at most once a day and cached in
 `cache/company-profiles.json`. The logo URL still comes from `api.dharun.dev/v1/logos/<symbol>`. Neither call carries
-credentials, and a failed download backs off and never fails symbol info. Set **Company details and logo** to off to
-skip them entirely — useful with a large watchlist.
+credentials, and a failed download backs off and never fails symbol info. There is no on/off setting: the
+cached lookup is best-effort and runs at most once a day.
 
 ## Request headers
 
@@ -134,8 +133,7 @@ months and longer (up to 12M) are app-built from the daily series.
 
 Per-request windows are clamped to the limits Kite enforces: **60 days** for minutes, **400 days** for all hourly
 bars, **2 days** for seconds and **1900 days** for daily. The app pages backwards through older windows as you scroll. If a
-deployment ever refuses a seconds interval, the plugin falls back to building those bars from the live tick stream
-(no backfill in that case), and logs why.
+deployment ever refuses a seconds interval, `bars()` returns the broker's error — there is no tick-built fallback.
 
 ## Trading
 
@@ -195,28 +193,19 @@ failure, with HTTP status, elapsed time and a few example tickers — is written
 data folder (toggle with **Log NSE requests to file**).
 
 To avoid a burst of Kite calls (rate limits), each `data.bars` request returns only the **newest chunk** of the
-asked window — one day call (≤1900 days) or one intraday call (≤30 days). The protocol lets a plugin return fewer,
+asked window — one day call (≤1900 days) or one intraday call (≤60 days for minutes, 400 for hours). The protocol lets a plugin return fewer,
 newest bars; the app then asks for older pages as the user scrolls, so the full per-symbol history is still
 reachable one chunk at a time.
 
 ## Corporate-action events
 
-When a **daily (`1D`) bar** request is made, the plugin also reads Kite's `/oms/instruments/events/{token}` for that
-instrument from 1990 to today (in 3-year chunks — Kite caps the range at 1095 days), caches the result per day in the plugin data
-folder, logs a summary, and returns it in the `data.bars` result as an extra `events` field:
-
-```json
-{"bars": [...], "events": [{"time": 1729267200, "kind": "split", "label": "1:1 bonus",
-                            "action": "bonus", "date": "2024-10-28", "meta": {...}}]}
-```
-
-`bonus`/`split` map to the app's `split` marker and `dividend` to `dividend`; `time` is the ex-date at IST midnight.
-Kite already serves price-adjusted history, so these are **markers only** — never applied to OHLC. A symbol with no
-events costs one cached fetch per day; minute-bar requests do not fetch them.
-
-The app's chart-event pipeline currently reads dividends/splits/fundamentals from its own provider and ignores this
-extra field, so nothing is drawn yet. The data is on the wire for the upstream app change needed to show the markers
-on the chart.
+The plugin reads Kite's `/oms/instruments/events/{token}` on a daily-bar request (1990 to today, in 3-year
+chunks — Kite caps the range at 1095 days), caches it per day in the plugin data folder and logs a summary.
+It is served through **`data.events`** as `{"type":"dividend","date","amount"}` and
+`{"type":"split","date","from","to"}` (a 1:1 bonus becomes `1 → 2`), with `data.eventsChanged` when a periodic
+re-check finds a change. Kite already serves price-adjusted history, so these are **markers only** — never applied
+to OHLC. Earnings are not supplied by the personal API. The old `events` field on the `data.bars` result is not
+used: the app reads events only from `data.events`.
 
 ## Symbol search
 
@@ -225,11 +214,11 @@ normalised and its words must all appear in the searchable text, so `NIFTY 25000
 tradingsymbol is `NIFTY25NOV25000CE` and whose description is `NIFTY 25000 CE 25-NOV-26`. Results are ranked
 ticker-prefix → ticker-substring → name/description, spread across the configured segments, 50 at a time.
 
-## Plugin API 8
+## Plugin API 12
 
-The plugin speaks **API 8** and uses the upstream features adopted in this fork:
+The plugin speaks **API 12** and uses the upstream features adopted in this fork:
 
-- **Watchlists** (API 4): **Holdings (zerodha)** is built from today's delivery holdings and refreshed whenever they
+- **Watchlists** (API 4): **Holdings (Zerodha)** is built from today's delivery holdings and refreshed whenever they
   change. **NSE Price Band Hitters** comes from NSE's live report (see above); **NSE all Forthcomming** and
   **NSE Today Events** come from NSE's event calendar (all forthcoming rows, and today's equities + SME rows,
   on the same five-minute cadence), grouped into sections by the report's `purpose`. **NSE Volume Gainers** and
@@ -254,14 +243,15 @@ The plugin speaks **API 8** and uses the upstream features adopted in this fork:
   volume])` reads all five. The bundled **CustomOne 5 values** indicator plots them. Add more series in
   `EXTRA_SERIES` and serve `<symbol>_<name>`.
 - **Broker pages** (API 7): Kite's delivery holdings are sent as the *Holdings* tab in `broker.state.pages` (see Trading).
-- **API 8:** on connect the plugin toasts the app/API version, then the start of a fresh instrument-master download and
+- **Toasts and refresh (API 8):** on connect the plugin toasts the app/API version, then the start of a fresh instrument-master download and
   finally "Pre-data ready" once the master and NSE listings are cached; broker connection has its own toast. All of
   them ask for the **top-right** corner by default; change **Toast position** in the plugin settings if needed (the
   app's own toast setting can still override it). After
   each master load it sends `data.symbolInfoChanged` with `{}` so the app drops what it kept for **all** our symbols.
   That notification also accepts `{"tickers":["NSE:RELIANCE"]}` for just a few symbols — full symbols, as the app
   asks us — and drops their cached info, extra series and "unknown" state; the app then re-asks `data.symbolInfo`
-  and reloads bars for the ones on screen. Targeted notifications are planned but not wired yet. Plugin API 12: the
+  and reloads bars for the ones on screen; a targeted notification is also sent when a continuous future rolls to
+a new contract. Plugin API 12: the
   plugin uses the app's `plugin.clock` offset for every quote time and forming-bar stamp, and reports a server time
   read from Kite/NSE HTTP `Date` headers with `data.serverTime`; API 11 quotes also carry `bid`/`ask` and their sizes
    for the chart's bid/ask lines (depth when Kite sends it, otherwise last price ± tick). `data.scripts`
@@ -288,9 +278,8 @@ or account needed, and **no test ever places a live order**.
 OpenTrader subscribes to every symbol of the **active** watchlist (not just the rows on screen). With a 2,400-symbol
 list that is a continuous stream of ticks, so two settings help:
 
-- **Company details and logo** (on by default): turn off to skip the external metadata/logo lookups. Those
-  are in-memory caches; with the list shown, every app restart would otherwise re-request them for thousands of
-  symbols.
+- **Maximum chart quote updates per second** (200 by default): a shared budget so a large watchlist cannot
+  flood the app; the order ticket and DOM are not counted. Set 0 to disable the budget.
 - **Minimum ms between a symbol's chart updates** (0 by default, i.e. every tick): set 100–250 ms to cap chart
   updates per symbol. The forming bars still accumulate every tick; the order ticket and DOM are unaffected.
 
@@ -340,6 +329,6 @@ verified" — expected for a plugin outside OpenTrader's catalog.
 
 Live-verified on the production build: instrument master (135,388 rows), profile, history and bars on all 10
 segments that have instruments, the four OMS books, `broker.state`, WebSocket handshake and real binary ticks, order
-postbacks, the browser header set, and all settings. The regression suites (49 tests) run against an honest fake
+postbacks, the browser header set, and all settings. The regression suites (120 tests) run against an honest fake
 Kite deployment and never place a live order. **Order placement has only been tested against the fake** — verify it
 with a small order when the market is open. Rotate the enctoken if it was ever shared outside the plugin settings.

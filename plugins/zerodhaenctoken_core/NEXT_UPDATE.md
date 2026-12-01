@@ -21,9 +21,9 @@ Live OI is **not** affected: it arrives free in the WebSocket full packet (bytes
 
 ## Planned fix
 
-Cache the parsed history window in `Source`, keyed by `(token, interval, frm, to)`:
+Cache the parsed history window in `Source`, keyed by `(wire_id(row), interval, frm, to)`:
 
-- `_history_one()` stores the parsed candles; the OI path reuses them instead of calling Kite again.
+- `Broker._history_one(row, ...)` stores the parsed candles; the OI path reuses them instead of calling Kite again.
 - Only the **newest** window is cached (a small bounded LRU, e.g. 8-16 entries) — the app asks overlapping
   ranges as it scrolls, and `bars()` already fetches one Kite-sized chunk per request.
 - Keep the cache per token/interval/date-range, invalidate on day rollover (IST) and on master reload.
