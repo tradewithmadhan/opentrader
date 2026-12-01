@@ -233,6 +233,16 @@ def parse_master_csv(text):
     return out
 
 
+def wire_id(row):
+    """This broker's own identifier for an instrument row: Kite's numeric instrument token."""
+    return row["token"]
+
+
+def stream_stats(ws):
+    """Subscribed id count and full-mode count, without core knowing the stream's internals."""
+    return len(ws.tokens), sum(1 for mode in ws.tokens.values() if mode == "full")
+
+
 def divisor_for_exchange(exchange):
     """The Kite price divisor: CDS is quoted in 10^7 paise, BCD in 10^4, the rest in paise."""
     return 10_000_000 if exchange == "CDS" else (10_000 if exchange == "BCD" else 100)
@@ -962,10 +972,10 @@ class KiteTransportMixin:
             return
         ws = ZerodhaWS(self)
         self.ws = ws
-        threading.Thread(target=ws.run, args=(generation,), daemon=True, name="ZerodhaWS").start()
+        threading.Thread(target=ws.run, args=(generation,), daemon=True, name=Identity.thread_name("WS")).start()
 
     def divisor_for(self, token):
-        row = self.instruments.token_row(token)
+        row = self.instruments.id_row(token)
         return divisor_for_exchange(row["kite_exchange"]) if row else 100
 
     def _ws_modes(self):
@@ -981,7 +991,7 @@ class KiteTransportMixin:
                 with self.lock:
                     self.quotes.setdefault(ticker, {})
                 # Open interest comes in the full packet, so stream the underlying in full mode.
-                modes[row["token"]] = "full" if ticker in full or series else "quote"
+                modes[wire_id(row)] = "full" if ticker in full or series else "quote"
         return modes
 
     def forward_subscription(self):
@@ -1011,12 +1021,12 @@ class KiteTransportMixin:
                 price = t.get("last_price") or 0
                 if price <= 0:
                     continue
-                meta = self.instruments.token_meta.get(token)  # lock-free, replaced atomically on master reload
+                meta = self.instruments.id_meta.get(token)  # lock-free, replaced atomically on master reload
                 if meta is None:
                     continue
                 ticker, tick_size = meta
                 wanted_series = {s for s in self.oi_subscribed
-                                 if (sr := self._series_row(s)) is not None and sr[0]["token"] == token}
+                                 if (sr := self._series_row(s)) is not None and wire_id(sr[0]) == token}
                 # A clean symbol, a continuous future and the Kite contract can all be on screen at once:
                 # they share one token, so every subscribed name gets the same quote.
                 targets = [ticker] + [a for a in self.instruments.app_symbols_for(ticker)
@@ -1147,12 +1157,90 @@ class KiteTransportMixin:
 
     # ── market data ──
 
+    def fetch_corporate_events(self, wire, start, end, chunk_days):
+        """Kite's corporate-action OMS, mapped to the app's chart-event shape."""
+        if not self.enctoken:
+            return []
+        merged = []
+        while start <= end:
+            stop = min(start + timedelta(days=chunk_days - 1), end)
+            path = (f"/oms/instruments/events/{wire}"
+                    f"?from={start.isoformat()}&to={stop.isoformat()}")
+            try:
+                data = self._json(path, timeout=15)
+            except PluginError as e:
+                self.log(f"corporate events {wire}: {e}", "warn")
+                break
+            rows = data if isinstance(data, list) else (data.get("data") or [])
+            for r in rows:  # chunks overlap at boundaries; one action per ex-date
+                if isinstance(r, dict) and not any(
+                        x.get("action_type") == r.get("action_type") and x.get("ex_date") == r.get("ex_date")
+                        for x in merged):
+                    merged.append(r)
+            start = stop + timedelta(days=1)
+        events = [self._map_event(r) for r in merged if isinstance(r, dict)]
+        events.sort(key=lambda e: e["time"])
+        return events
+
+    @staticmethod
+    def _map_event(raw):
+        """Kite corporate action → the app's chart-event shape (dividend / split markers)."""
+        action = str(raw.get("action_type") or "").lower()
+        meta = raw.get("meta") or {}
+        first, second = num(meta.get("ratio_1")), num(meta.get("ratio_2"))
+        if action == "dividend":
+            # Kite's meta: ratio_1 is the face value, ratio_2 is the dividend per share. ratio_1/ratio_2 is the
+            # percentage denominator (often 10), which made every dividend read "10.00".
+            amount = second if second is not None else num(meta.get("amount"))
+            label = f"{amount:.2f}" if amount is not None else "0.00"
+            kind = "dividend"
+        elif action in ("bonus", "split"):
+            label = f"{int(first or 1)}:{int(second or 1)} {action}"
+            kind = "split"
+        else:
+            label, kind = action or "event", "dividend"
+        when = 0
+        try:
+            when = int(datetime.strptime(str(raw.get("ex_date")), "%Y-%m-%d")
+                       .replace(tzinfo=TZ_IST).timestamp())
+        except (ValueError, TypeError):
+            pass
+        return {"time": when, "kind": kind, "label": label, "action": action,
+                "date": str(raw.get("ex_date") or ""), "meta": meta}
+
+    @staticmethod
+    def wire_events(events):
+        """Broker event rows → Plugin API 5 events (dividend amount, bonus/split ratio)."""
+        out = []
+        for e in events:
+            action, date = e.get("action"), e.get("date")
+            if not date:
+                continue
+            meta = e.get("meta") or {}
+            first, second = num(meta.get("ratio_1")), num(meta.get("ratio_2"))
+            if action == "dividend":
+                # ratio_2 is the rupees-per-share paid; ratio_1 is the face value. Dividing them made every
+                # dividend read 10.00 regardless of the actual payout.
+                amount = second if second is not None else num(meta.get("amount"))
+                if amount is None:
+                    continue
+                out.append({"type": "dividend", "date": date, "amount": amount})
+            elif action == "bonus":
+                # A 1:1 bonus is a 1 → 2 split: the holder ends with both lots.
+                out.append({"type": "split", "date": date, "from": 1,
+                            "to": int((first or 1) + (second or 1))})
+            elif action == "split":
+                out.append({"type": "split", "date": date, "from": int(first or 1),
+                            "to": int(second or 1)})
+        return out
+
     @staticmethod
     def _date_text(ts):
         return urllib.parse.quote(datetime.fromtimestamp(ts, TZ_IST).strftime("%Y-%m-%d %H:%M:%S"), safe="")
 
-    def _history_one(self, token, interval, frm, to, oi=False, timeout=30):
+    def _history_one(self, row, interval, frm, to, oi=False, timeout=30):
         """Price bars, or an OI series ([time, value, value, value, value]) when `oi` is set."""
+        token = wire_id(row)
         path = (HISTORY_PATH.format(token=token, interval=interval)
                 + f"?from={self._date_text(frm)}&to={self._date_text(to)}&oi=1")
         data = self._json(path, timeout=timeout)
@@ -1264,7 +1352,7 @@ class Broker(KiteBrokerMixin, KiteTransportMixin):
     def build_continuous(instruments, rows):
         """One synthetic `<ROOT>1!` symbol per NFO root with more than one expiry (TradingView style)."""
         instruments.continuous = {}
-        instruments.token_aliases = {}
+        instruments.aliases = {}
         today = datetime.now(TZ_IST).date()
         by_root = {}
         for row in rows:
@@ -1292,7 +1380,7 @@ class Broker(KiteBrokerMixin, KiteTransportMixin):
                 instruments.by_key[("NFO", symbol)] = synthetic
             whole = f"NFO:{symbol}"
             instruments.continuous[whole] = front["ticker"]
-            aliases = instruments.token_aliases.setdefault(front["token"], [])
+            aliases = instruments.aliases.setdefault(wire_id(front), [])
             for name in (whole, f"NFO:{front['symbol']}"):
                 if name not in aliases:
                     aliases.append(name)

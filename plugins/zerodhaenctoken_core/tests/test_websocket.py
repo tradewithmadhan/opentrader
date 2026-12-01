@@ -357,6 +357,26 @@ class Api8(unittest.TestCase):
             app.alive = False
             fake.close()
 
+    def test_52_week_high_becomes_a_watchlist(self):
+        fake = fake_kite.FakeKite()
+        source = harness.make_source(fake)
+        app = harness.make_plugin(source)
+        try:
+            source.instruments.ensure()
+            source._nse.get = lambda name, **kw: (
+                json.dumps({"data": [{"symbol": "RELIANCE"}, {"symbol": "TCS"}]})
+                if name == "week52_high" else "")
+            self.assertTrue(source._refresh_52week_high())
+            self.assertEqual(source.week52_high_symbols, ["NSE:RELIANCE", "NSE:TCS"])
+            self.assertTrue(source.send_watchlists())
+            sent = {w["id"]: w for w in app.sock.payloads("data.watchlists")[-1]["watchlists"]}
+            self.assertEqual(sent["zerodha-52week-high"]["name"], "NSE 52 Week High")
+            self.assertEqual(sent["zerodha-52week-high"]["symbols"], source.week52_high_symbols)
+            self.assertFalse(source._refresh_52week_high(), "an unchanged list sends nothing")
+        finally:
+            app.alive = False
+            fake.close()
+
     def test_price_band_and_gsm_watchlists(self):
         fake = fake_kite.FakeKite()
         source = harness.make_source(fake)

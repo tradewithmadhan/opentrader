@@ -79,6 +79,8 @@ class NseReports(unittest.TestCase):
         self.assertIn("index=equities", nse.corporate_announcements_url("equities"))
         self.assertEqual(nse.parse_volume_gainers('{"data":[{"symbol":"RELIANCE"},{"symbol":"TCS"}]}'),
                          ["RELIANCE", "TCS"])
+        self.assertEqual(nse.parse_52week_high('{"data":[{"symbol":"TCS"},{"symbol":"RELIANCE"}]}'),
+                         ["RELIANCE", "TCS"])
         payload = ('[{"symbol":"RELIANCE","desc":"Dividend","an_dt":"26-Nov-2026"},'
                    '{"bm_symbol":"NEWCO","desc":"Board Meeting","an_dt":"26-Nov-2026"}]')
         self.assertEqual(nse.parse_corporate_announcements(payload), [

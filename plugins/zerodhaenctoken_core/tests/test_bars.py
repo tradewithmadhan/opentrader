@@ -184,7 +184,7 @@ class Events(unittest.TestCase):
             source.instruments.ensure()
             source.events_for("NSE:RELIANCE")
             self.assertEqual(app.sock.payloads("data.eventsChanged"), [])
-            token = source.instruments.row("NSE:RELIANCE")["token"]
+            token = plugin.wire_id(source.instruments.row("NSE:RELIANCE"))
             source._events_at[token] -= 2 * plugin.nse.EVENTS_REFRESH_SEC  # due for a re-check
             fake.event_rows_changed = True
             answer = source.events_for("NSE:RELIANCE")

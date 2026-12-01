@@ -21,8 +21,6 @@ PRICE_BAND_POLL_SEC = 300
 EVENTS_FROM = date(1990, 1, 1)
 EVENTS_REFRESH_SEC = 3600
 EVENTS_CHUNK_DAYS = 1095
-EVENTS_FROM = date(1990, 1, 1)
-EVENTS_REFRESH_SEC = 3600
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36")
 # One home for the whole session: NSE's .in site sets the cookies the reports accept, including the
@@ -36,6 +34,7 @@ REPORTS = {
     "price_band_hitters": "https://www.nseindia.in/api/live-analysis-price-band-hitter",
     "event_calendar": "https://www.nseindia.in/api/event-calendar",
     "volume_gainers": "https://www.nseindia.in/api/live-analysis-volume-gainers",
+    "week52_high": "https://www.nseindia.in/api/live-analysis-data-52weekhighstock",
     "corporate_announcements": "https://www.nseindia.in/api/corporate-announcements",
     "security_list": "https://nsearchives.nseindia.in/content/equities/sec_list_{}.csv",
 }
@@ -59,6 +58,8 @@ REPORT_HEADERS = {
                        "Referer": "https://www.nseindia.in/"},
     "volume_gainers": {"Accept": "application/json,text/plain,*/*",
                        "Referer": "https://www.nseindia.in/"},
+    "week52_high": {"Accept": "application/json,text/plain,*/*",
+                    "Referer": "https://www.nseindia.in/"},
     "corporate_announcements": {"Accept": "application/json,text/plain,*/*",
                                 "Referer": "https://www.nseindia.in/"},
     "security_list": {"Accept": "text/csv,*/*", "Referer": HOME},
@@ -294,8 +295,8 @@ def corporate_announcements_url(index="equities"):
     return CORPORATE_URL + "?" + urllib.parse.urlencode({"index": index})
 
 
-def parse_volume_gainers(text):
-    """Tickers from the volume-gainers report, unique and sorted."""
+def parse_symbol_list(text):
+    """Tickers from a simple NSE JSON report (`{"data":[...]}` or a bare list), unique and sorted."""
     try:
         data = json.loads(text)
     except (TypeError, ValueError):
@@ -305,6 +306,15 @@ def parse_volume_gainers(text):
         return []
     return sorted({r["symbol"].strip().upper() for r in rows
                    if isinstance(r, dict) and isinstance(r.get("symbol"), str) and r["symbol"].strip()})
+
+
+def parse_volume_gainers(text):
+    return parse_symbol_list(text)
+
+
+def parse_52week_high(text):
+    """Tickers from the 52-week-high report, which uses the other live analyses' JSON shape."""
+    return parse_symbol_list(text)
 
 
 def parse_corporate_announcements(text):
@@ -396,7 +406,7 @@ class NseDataMixin:
     def _resolve_nse_map(names, rows):
         """Bare NSE tickers → clean app symbols from our master.
 
-        Kite stores many cash symbols as NAME-SM / NAME-BE / NAME-ST while NSE's reports use bare names;
+        Some brokers store cash symbols with a series suffix while NSE's reports use bare names;
         match exact first, then the ticker with its last series suffix removed.
         """
         exact = {r["ticker"].upper(): r for r in rows if r["exchange"] == "NSE"}
@@ -531,6 +541,29 @@ class NseDataMixin:
             if changed:
                 self.volume_gainers_symbols = symbols
         self.log(f"NSE Volume Gainers: {len(symbols)} validated symbols, "
+                 f"{'CHANGED' if changed else 'unchanged'} ({skipped} skipped; HTTP {status}, {elapsed}ms)"
+                 f"{'; e.g. ' + ', '.join(symbols[:5]) if symbols else ''}", category="nse")
+        return changed
+
+    def _refresh_52week_high(self):
+        """NSE's 52-week-high list, validated against our instrument master."""
+        started = time.monotonic()
+        text = self._nse.get("week52_high", timeout=8)
+        status, elapsed = self._nse.session.last_status, int((time.monotonic() - started) * 1000)
+        if not text:
+            self.log(f"NSE 52 Week High: check FAILED — no body "
+                     f"(HTTP {status or 'no response'}, {elapsed}ms)", "warn", "nse")
+            return False
+        rows = self.instruments.rows
+        if not rows:
+            self.log("NSE 52 Week High: instrument master not loaded yet — validation deferred", category="nse")
+            return False
+        symbols, skipped = self._resolve_nse_symbols(parse_52week_high(text), rows)
+        with self.lock:
+            changed = symbols != self.week52_high_symbols
+            if changed:
+                self.week52_high_symbols = symbols
+        self.log(f"NSE 52 Week High: {len(symbols)} validated symbols, "
                  f"{'CHANGED' if changed else 'unchanged'} ({skipped} skipped; HTTP {status}, {elapsed}ms)"
                  f"{'; e.g. ' + ', '.join(symbols[:5]) if symbols else ''}", category="nse")
         return changed
@@ -740,7 +773,7 @@ class NseDataMixin:
     def _history_depth(self, row, listings=None):
         """Per-symbol `history` for data.symbolInfo: the app's hard clamp on history requests and scroll-back.
 
-        NOT the same as the manifest's historyDays* settings: those decide how many days we fetch from Kite in
+        NOT the same as the manifest's historyDays* settings: those decide how many days we fetch from the broker in
         one bars() call; this decides how far back the app is allowed to ask at all. The two work together:
         this caps the range, bars() serves it one chunk at a time as the app scrolls.
 
@@ -759,51 +792,25 @@ class NseDataMixin:
         return {"minute": minute, "day": day}
 
 
-    @staticmethod
-    def _map_event(raw):
-        """Kite corporate action → the app's chart-event shape (dividend / split markers)."""
-        action = str(raw.get("action_type") or "").lower()
-        meta = raw.get("meta") or {}
-        first, second = _core().num(meta.get("ratio_1")), _core().num(meta.get("ratio_2"))
-        if action == "dividend":
-            # Kite's meta: ratio_1 is the face value, ratio_2 is the dividend per share. ratio_1/ratio_2 is the
-            # percentage denominator (often 10), which made every dividend read "10.00".
-            amount = second if second is not None else _core().num(meta.get("amount"))
-            label = f"{amount:.2f}" if amount is not None else "0.00"
-            kind = "dividend"
-        elif action in ("bonus", "split"):
-            label = f"{int(first or 1)}:{int(second or 1)} {action}"
-            kind = "split"
-        else:
-            label, kind = action or "event", "dividend"
-        when = 0
-        try:
-            when = int(datetime.strptime(str(raw.get("ex_date")), "%Y-%m-%d")
-                       .replace(tzinfo=TZ_IST).timestamp())
-        except (ValueError, TypeError):
-            pass
-        return {"time": when, "kind": kind, "label": label, "action": action,
-                "date": str(raw.get("ex_date") or ""), "meta": meta}
-
     def corporate_events(self, ticker):
         """Corporate actions for `ticker`, fetched on a daily-bars request and cached for the day.
 
         The app's chart-event fields aren't in the plugin protocol yet, but the result carries them so an
-        upstream app change only has to read `events` from `data.bars`. Kite already serves adjusted prices;
+        upstream app change only has to read `events` from `data.bars`. The broker already serves adjusted prices;
         these are markers only, never applied to OHLC.
         """
         row = self.instruments.row(ticker)
-        if row is None or not self.enctoken:
+        if row is None:
             return []
-        token = row["token"]
+        wire = _core().wire_id(row)
         today = datetime.now(TZ_IST).strftime("%Y-%m-%d")
         with self.lock:
-            hit = self._events.get(token)
+            hit = self._events.get(wire)
             fresh = hit is not None and hit[0] == today
-            if fresh and time.time() - self._events_at.get(token, 0) < EVENTS_REFRESH_SEC:
+            if fresh and time.time() - self._events_at.get(wire, 0) < EVENTS_REFRESH_SEC:
                 return hit[1]
             previous = hit[1] if fresh else None
-        path = _core().plugin_data_dir() / "cache" / "events" / f"{token}-{today}.json"
+        path = _core().plugin_data_dir() / "cache" / "events" / f"{wire}-{today}.json"
         events = None
         if not fresh:  # a periodic re-check must go to the source, or it can never see a new event
             try:
@@ -812,25 +819,8 @@ class NseDataMixin:
             except (OSError, ValueError):
                 pass
         if events is None:
-            merged, start, end = [], EVENTS_FROM, datetime.now(TZ_IST).date()
-            while start <= end:
-                stop = min(start + timedelta(days=EVENTS_CHUNK_DAYS - 1), end)
-                path_q = (f"/oms/instruments/events/{token}"
-                          f"?from={start.isoformat()}&to={stop.isoformat()}")
-                try:
-                    data = self._json(path_q, timeout=15)
-                except _core().PluginError as e:
-                    self.log(f"corporate events {ticker}: {e}", "warn")
-                    break
-                rows = data if isinstance(data, list) else (data.get("data") or [])
-                for r in rows:  # chunks overlap at boundaries; one action per ex-date
-                    if isinstance(r, dict) and not any(
-                            x.get("action_type") == r.get("action_type") and x.get("ex_date") == r.get("ex_date")
-                            for x in merged):
-                        merged.append(r)
-                start = stop + timedelta(days=1)
-            events = [self._map_event(r) for r in merged if isinstance(r, dict)]
-            events.sort(key=lambda e: e["time"])
+            events = self.fetch_corporate_events(wire, EVENTS_FROM, datetime.now(TZ_IST).date(),
+                                                 EVENTS_CHUNK_DAYS)
             try:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 with open(path, "w", encoding="utf-8") as f:
@@ -838,8 +828,8 @@ class NseDataMixin:
             except OSError:
                 pass
         with self.lock:
-            self._events[token] = (today, events)
-            self._events_at[token] = time.time()
+            self._events[wire] = (today, events)
+            self._events_at[wire] = time.time()
         if previous is not None and previous != events:
             p = self.plugin
             if p and p.alive:
@@ -866,6 +856,9 @@ class NseDataMixin:
         if self.volume_gainers_symbols:
             lists.append({"id": f"{prefix}-volume-gainers", "name": "NSE Volume Gainers",
                           "symbols": list(self.volume_gainers_symbols)[:1000], "sections": []})
+        if self.week52_high_symbols:
+            lists.append({"id": f"{prefix}-52week-high", "name": "NSE 52 Week High",
+                          "symbols": list(self.week52_high_symbols)[:1000], "sections": []})
         if self.corporate_announcements_sections:
             lists.append({"id": f"{prefix}-corporate-announcements", "name": "NSE Corporate Announcements",
                           "symbols": [], "sections": self.corporate_announcements_sections})
@@ -892,28 +885,6 @@ class NseDataMixin:
         """Corporate actions in the Plugin API 5 shape the app draws on the chart."""
         row = self.instruments.row(ticker)
         if row is None or row["type"] != "stock":
-            return []  # indices and derivatives have no corporate actions on Kite
-        events = self.corporate_events(ticker)
-        out = []
-        for e in events:
-            action, date = e.get("action"), e.get("date")
-            if not date:
-                continue
-            meta = e.get("meta") or {}
-            first, second = _core().num(meta.get("ratio_1")), _core().num(meta.get("ratio_2"))
-            if action == "dividend":
-                # Kite's ratio_2 is the rupees-per-share paid; ratio_1 is the face value. Using ratio_1/ratio_2 made
-                # every dividend read 10.00 regardless of the actual payout.
-                amount = second if second is not None else _core().num(meta.get("amount"))
-                if amount is None:
-                    continue
-                out.append({"type": "dividend", "date": date, "amount": amount})
-            elif action == "bonus":
-                # A 1:1 bonus is a 1 → 2 split: the holder ends with both lots.
-                out.append({"type": "split", "date": date, "from": 1,
-                            "to": int((first or 1) + (second or 1))})
-            elif action == "split":
-                out.append({"type": "split", "date": date, "from": int(first or 1),
-                            "to": int(second or 1)})
-        return out[:5000]
+            return []  # indices and derivatives have no corporate actions
+        return self.wire_events(self.corporate_events(ticker))[:5000]
 

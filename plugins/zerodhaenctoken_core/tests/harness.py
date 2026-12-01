@@ -48,7 +48,7 @@ def make_source(fake=None, **extra):
     source._ws_url_override = fake.ws_url if fake is not None else "wss://127.0.0.1:1"
     source._master_url_override = fake.master_url if fake is not None else "http://127.0.0.1:1/instruments"
     if fake is not None:
-        for name in ("price_band_hitters", "event_calendar", "volume_gainers",
+        for name in ("price_band_hitters", "event_calendar", "volume_gainers", "week52_high",
                      "corporate_announcements", "security_list"):
             source._nse.reports[name] = fake.url + "/nse/" + name
         plugin.EVENT_CALENDAR_URL = fake.url + "/nse/event_calendar"

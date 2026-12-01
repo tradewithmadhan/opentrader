@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-"""OpenTrader plugin: Zerodha Kite personal API with enctoken — market data over REST + WebSocket.
+"""OpenTrader plugin core: protocol, instrument cache and datafeed orchestration.
 
-Phase 1 (this file): datafeed only — the instrument master, search, history and live ticks. Trading is added
-later. The enctoken is the cookie from a logged-in kite.zerodha.com session; it goes in a masked setting and is
-never logged. Kite's REST quote endpoints need an OAuth key, so every live price here comes from the Kite ticker
-over wss://ws.kite.trade, exactly as broker/zerodhaenctoken does in OpenAlgo.
+Broker-specific code lives in the broker module; this file imports it and never names a broker. Credentials
+arrive in `plugin.configure` and are never logged. See ARCHITECTURE.md for the module boundaries.
 
 The connection layer at the bottom is OpenTrader's plugin template, unchanged, except that requests run on their
 own threads and the source locks only the state each one touches (a slow history call must not hold up ticks).
@@ -35,16 +33,16 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import nse
-from kiteenctoken import (AuthError, Broker, BROWSER_UA, CHUNK_DAYS, CONTINUOUS_SUFFIX, Identity,
+from kiteenctoken import (AuthError, Broker, BROWSER_UA, CHUNK_DAYS, CONTINUOUS_SUFFIX, Identity, stream_stats, wire_id,
                          HISTORY_DAYS_MAX,
                          HOUR_INTERVALS, MASTER_CACHE_VERSION, MAX_DAILY_PAGES, PluginError,
                          SECOND_INTERVALS, SERVED_INTERVALS, num, parse_master_csv)
 from companymeta import CompanyMetaMixin
 from nse import NseDataMixin, PRICE_BAND_POLL_SEC
 
-# This machine's IPv6 path to Kite can stall for ~40 s while IPv4 answers in ~20 ms. Browsers try both
+# This machine's IPv6 path to the broker can stall for ~40 s while IPv4 answers in ~20 ms. Browsers try both
 # addresses in parallel; http.client takes the first getaddrinfo answer. Prefer IPv4 for every HTTP call
-# the plugin makes (Kite REST/master, NSE reports, company profiles), falling back if a host has no A record.
+# the plugin makes (broker REST/master, NSE reports, company profiles), falling back if a host has no A record.
 _original_getaddrinfo = socket.getaddrinfo
 
 
@@ -67,7 +65,7 @@ API = 12
 TZ_IST = timezone(timedelta(hours=5, minutes=30), "Asia/Kolkata")
 
 
-# Kite's instruments master and personal API carry no logo, sector or industry. The company-info service used by
+# The instrument master and broker API carry no logo, sector or industry. The company-info service used by
 # the app's OpenAlgo plugin fills those in for cash equities; a failed lookup is cached briefly and never fails
 # symbol_info. Tests point this at their fake server.
 COMPANY_API = "https://api.dharun.dev/v1"  # logos only; company details come from the published metadata JSON
@@ -80,7 +78,7 @@ COMPANY_METADATA_URL = ("https://raw.githubusercontent.com/dharunashokkumar/api.
 NSE_EQUITY_LIST_URL = nse.REPORTS["equity"]
 NSE_SME_LIST_URL = nse.REPORTS["sme"]
 # How far back the app may scroll, per bar family. This is the `history` value returned from data.symbolInfo;
-# it is NOT the per-request Kite chunk size (CHUNK_DAYS in kiteenctoken.py).
+# it is NOT the broker's per-request chunk size (CHUNK_DAYS in the broker module).
 #
 # OpenTrader caches this per symbol and clamps EVERY data.bars request, including older scroll pages, in
 # reachable() (src-tauri/src/plugins/data.rs): from = max(from, now - depth); a page entirely older than that
@@ -90,12 +88,10 @@ NSE_SME_LIST_URL = nse.REPORTS["sme"]
 # small depth and cannot make the app ask for years before it existed. Symbols without a listing row use these
 # maxima directly.
 #
-# Kite's personal API serves day bars back to at least 2000 (verified), so 10950 days (~30 years) covers it.
-# Both families use the same 30-year ceiling, so `history` is simply "days since listing, capped at 30 years"
-# for every timeframe. Minute bars were verified back to at least Jan 2024; Kite documents no exact floor and
-# may have no minute data in the early years. Declaring the same depth as days means the app will allow the
-# scroll-back attempt all the way to the listing date; where Kite has no minute candles the page comes back
-# empty and the chart shows its history-end marker. That is preferred here over an artificial 10-year stop.
+# The broker declares a 30-year ceiling, so `history` is simply "days since listing, capped at 30 years"
+# for every timeframe. Some brokers have no minute data in the early years; declaring the same depth as days
+# lets the app try scrolling to the listing date, and an empty page shows the chart's history-end marker.
+# That is preferred here over an artificial 10-year stop.
 # Week/month charts use the day family; 3m..240m charts use the minute family.
 
 # Plugin API 4/6 extension points: extra fields or series you can source here.
@@ -108,11 +104,11 @@ CUSTOMONE_NAME = "CUSTOMONE"
 # NSE's live price-band-hitter list becomes a watchlist, refreshed on this cadence.
 
 # A brief empty broker.watchQuote/watchDepth is ignored: the app re-sends the watch on each chart switch, and
-# dropping full mode for that instant floods Kite with mode frames and blanks the ticket's bid/ask.
+# dropping full mode for that instant floods the broker's stream with mode frames and blanks the ticket's bid/ask.
 WATCH_GRACE_SEC = 1.5
 # The app re-asks data.events after an hour. Re-check the source on that cadence so a new or cancelled corporate
 # action can be pushed with data.eventsChanged instead of waiting for the next day's cache rollover.
-# Kite's corporate-actions endpoint refuses ranges over 1095 days, so walk it in 3-year chunks from this year.
+# Action sources may refuse long ranges, so the broker fetch walks them in 3-year chunks.
 
 # Plugin-provided scripts (data.scripts, API 8).
 SCRIPT_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
@@ -121,14 +117,19 @@ MAX_SCRIPT_SOURCE = 512 * 1024
 TOAST_POSITIONS = ("top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right")
 
 
-# A Kite ticker connection carries at most 3000 instruments. The app can subscribe more (a large watchlist plus
-# charts and alerts), so keep the set within the broker's limit instead of losing the whole stream.
+# A broker's stream has a limited number of instruments (declared in its module). The app can subscribe more
+# (a large watchlist plus charts and alerts), so keep the set within that limit instead of losing the stream.
 
 # Regular session in the market's clock. Indices follow their cash segment.
 SESSIONS = {
     "NSE": "0915-1530", "BSE": "0915-1530", "NFO": "0915-1540", "BFO": "0915-1530",
     "NCO": "0915-1530", "CDS": "0900-1700", "BCD": "0900-1700",
     "MCX": "0900-2330", "GLOBAL_INDEX": "0000-2359:23456",
+}
+# The whole traded day where it is wider than the regular session. The app derives premarket
+# (0900-0915) and postmarket (1530-1600) bands from this, the cash market's 15/30 minute bookends.
+EXTENDED_SESSIONS = {
+    "NSE": "0900-1600", "NSE_INDEX": "0900-1600",
 }
 
 def ist_midnight(ts):
@@ -160,12 +161,12 @@ class Instruments:
         self.lock = threading.RLock()
         self.rows = []
         self.by_key = {}
-        self.by_token = {}
-        self.token_meta = {}
+        self.by_id = {}
+        self.id_meta = {}
         # Continuous futures: synthetic `<ROOT><suffix>` → the front contract (suffix from the broker),
-        # plus token → app symbols for quotes.
+        # plus wire id → app symbols for quotes.
         self.continuous = {}
-        self.token_aliases = {}
+        self.aliases = {}
         self.catalog = None
         self.day = None
         self.loading = None
@@ -191,7 +192,7 @@ class Instruments:
         return new
 
     def ensure(self):
-        """Load today's master (memory → disk → Kite). Several callers share one fetch."""
+        """Load today's master (memory → disk → broker). Several callers share one fetch."""
         today = datetime.now(TZ_IST).strftime("%Y-%m-%d")
         with self.lock:
             if self.day == today:
@@ -229,13 +230,13 @@ class Instruments:
                     if not r.get("symbol"):
                         r["symbol"] = clean_symbol(r["ticker"], r["exchange"])
                 self.by_key = {}
-                for r in rows:  # Kite's ticker wins a collision with a bare symbol of another row
+                for r in rows:  # the broker's exact ticker wins a collision with a bare symbol of another row
                     self.by_key.setdefault((r["exchange"], r["ticker"]), r)
                 for r in rows:
                     self.by_key.setdefault((r["exchange"], r["symbol"]), r)
-                self.by_token = {r["token"]: r for r in rows}
+                self.by_id = {wire_id(r): r for r in rows}
                 # Hot path: the tick thread reads this on every packet without taking the instruments lock.
-                self.token_meta = {r["token"]: (f"{r['exchange']}:{r['ticker']}", r["tick"]) for r in rows}
+                self.id_meta = {wire_id(r): (f"{r['exchange']}:{r['ticker']}", r["tick"]) for r in rows}
                 Broker.build_continuous(self, rows)
                 self.catalog = None
                 self.day = today
@@ -246,10 +247,10 @@ class Instruments:
                 if not self.rows:
                     self.rows = []
                     self.by_key = {}
-                    self.by_token = {}
-                    self.token_meta = {}
+                    self.by_id = {}
+                    self.id_meta = {}
                     self.continuous = {}
-                    self.token_aliases = {}
+                    self.aliases = {}
         finally:
             with self.lock:
                 event, self.loading = self.loading, None
@@ -266,7 +267,7 @@ class Instruments:
             return self.by_key.get((exchange.upper(), symbol.upper()))
 
     def clean_of(self, whole):
-        """The bare app symbol of a whole Kite ticker, when it differs (STLTECH-BE → NSE:STLTECH)."""
+        """The bare app symbol of a whole broker ticker when it differs (a series suffix removed)."""
         exchange, sep, ticker = whole.partition(":")
         if not sep:
             return None
@@ -283,20 +284,20 @@ class Instruments:
             return []
         with self.lock:
             row = self.by_key.get((exchange.upper(), ticker.upper()))
-            aliases = list(self.token_aliases.get(row["token"], [])) if row else []
+            aliases = list(self.aliases.get(wire_id(row), [])) if row else []
         names = [f"{exchange}:{row['symbol']}"] if row else []
         names.extend(aliases)
         return [name for name in dict.fromkeys(names) if name.upper() != whole.upper()]
 
-    def token_row(self, token):
+    def id_row(self, wire):
         with self.lock:
-            return self.by_token.get(int(token))
+            return self.by_id.get(wire)
 
     def catalog_get(self):
         """Precomputed search rows: (ticker, name, whole symbol, type, description, searchable text).
 
         The searchable text joins ticker, name and the built description (e.g. "NIFTY 25000 CE 25-NOV-26"), so a
-        multi-word option query needs no space in the exchange tradingsymbol.
+        multi-word option query needs no space in the broker's contract symbol.
         """
         with self.lock:
             if self.catalog is not None:
@@ -386,7 +387,7 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
         self.watched_depth = set()  # broker.watchDepth — DOM
         self.margins = None
         self.positions = []
-        self.holdings = []  # API 7 broker page: Kite's delivery holdings
+        self.holdings = []  # API 7 broker page: delivery holdings
         self.orders = {}  # order id → the app's order dict
         self.executions = []
         self.connected_broker = False
@@ -412,6 +413,7 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
         self.nse_upcoming_sections = []  # all forthcoming calendar rows, grouped by purpose
         self.nse_today_sections = []  # today's calendar rows, grouped by purpose
         self.volume_gainers_symbols = []  # NSE volume gainers
+        self.week52_high_symbols = []  # NSE 52-week-high stocks
         self.corporate_announcements_sections = []  # latest announcements, grouped by purpose
         self.newly_listed_sections = []  # 90 / 180 day listings from the cached listing CSVs
         self._newly_listed_at = 0.0  # the listing CSVs are day-stamped, so once a day is enough
@@ -518,8 +520,7 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
                     self._perf[key] = 0
                 cached = len(self.quotes)
                 ws = self.ws
-                tokens = len(ws.tokens) if ws is not None else 0
-                full = sum(1 for mode in ws.tokens.values() if mode == "full") if ws is not None else 0
+                tokens, full = stream_stats(ws) if ws is not None else (0, 0)
             self.log(f"[perf] ticks={counts['ticks']} data.quote={counts['quotes']} "
                      f"broker.quote={counts['bquotes']} depth={counts['depth']} "
                      f"batches={counts['batches']} throttle_skipped={counts['skipped']} "
@@ -558,14 +559,14 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
     # ── settings and logging ──
     @staticmethod
     def clean_token(value):
-        """A pasted enctoken may arrive with surrounding quotes; strip whitespace and one matching pair."""
+        """A pasted credential may arrive with surrounding quotes; strip whitespace and one matching pair."""
         text = str(value or "").strip()
         if len(text) >= 2 and text[0] == text[-1] and text[0] in ('"', "'"):
             text = text[1:-1].strip()
         return text
 
     def clean(self, text):
-        """A message with the enctoken removed (nothing secret reaches the log)."""
+        """A message with the credential removed (nothing secret reaches the log)."""
         s = str(text)
         return s.replace(self.enctoken, "…") if self.enctoken and self.enctoken in s else s
 
@@ -878,6 +879,7 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
                 changed = self._refresh_price_band()
                 changed = self._refresh_nse_calendars() or changed
                 changed = self._refresh_volume_gainers() or changed
+                changed = self._refresh_52week_high() or changed
                 changed = self._refresh_corporate_announcements() or changed
                 changed = self._refresh_newly_listed() or changed
                 changed = self._refresh_security_lists() or changed
@@ -982,6 +984,7 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
             self._refresh_price_band()  # the watchlists are ready with the app's first symbolInfo burst
             self._refresh_nse_calendars()
             self._refresh_volume_gainers()
+            self._refresh_52week_high()
             self._refresh_corporate_announcements()
             self._refresh_newly_listed()
             self._refresh_security_lists()
@@ -1062,7 +1065,7 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
 
     def set_watch(self, method, tickers):
         """A whole watch set from the ticket or the DOM. An empty one is delayed briefly: switching charts sends an
-        empty watch followed at once by the new symbol, and dropping full mode in between churns Kite's mode frames
+        empty watch followed at once by the new symbol, and dropping full mode in between churns the broker's mode frames
         and blanks the ticket's quote."""
         tickers = set(tickers)
         with self.lock:
@@ -1120,6 +1123,7 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
             "currency": "INR",
             "timezone": "Asia/Kolkata",
             "session": SESSIONS.get(exchange, SESSIONS.get(exchange.split("_")[0], "0915-1530")),
+            "extended": EXTENDED_SESSIONS.get(exchange, EXTENDED_SESSIONS.get(exchange.split("_")[0])),
             "pricescale": scale,
             "minmov": 1,
             "pointValue": row["lot"],
@@ -1225,7 +1229,7 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
 
     @staticmethod
     def series_for(row):
-        """Extra series (Plugin API 6): Kite serves open interest with oi=1 on F&O history.
+        """Extra series (Plugin API 6): open interest where the broker serves it on F&O history.
 
         CUSTOMONE is a sample of five values packed in one bar's OHLCV slots; only the symbols in
         CUSTOMONE_SYMBOLS declare it, so scripts on other symbols cannot read made-up numbers from it.
@@ -1254,9 +1258,9 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
         return None
 
     def _live_bar(self, ticker, resolution, frm, to, count_back):
-        """The current forming bar, already built from the tick stream — answer a refresh without calling Kite.
+        """The current forming bar, already built from the tick stream — answer a refresh without calling the broker.
 
-        Kite's quote/full packet carries the day's (or minute's) open/high/low, the last price and cumulative volume.
+        The broker's quote/full packet carries the day's (or minute's) open/high/low, the last price and cumulative volume.
         `on_ticks` turns those into the same OHLCV bar the history endpoint would return, so a "newest one bar"
         refresh — including the OI series' — can be served from the cache.
         """
@@ -1302,10 +1306,10 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
             return cached
         if series and series[1] == CUSTOMONE_NAME:
             return self._customone_bars(ticker, resolution, frm, to, count_back)
-        # Kite's personal OMS caps a call at 2 days of seconds, 60 days of minutes, 400 of hours and 2000 of days.
+        # The broker declares per-request history windows (seconds/minutes/hours/days) in its own module.
         family = ("second" if interval.endswith("second") else "hour" if interval in HOUR_INTERVALS
                   else "day" if interval == "day" else "minute")
-        step = CHUNK_DAYS[family] * 86400  # broker caps live in kiteenctoken.py, not in settings
+        step = CHUNK_DAYS[family] * 86400  # broker caps live in the broker module, not in settings
         # Intraday: only the newest chunk — the app pages backwards on scroll. Daily: fill the whole asked window,
         # because 3M/12M charts aggregate the single answer and never scroll to fetch older pages themselves.
         start = max(frm, to - step + 1)
@@ -1314,13 +1318,13 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
         while True:
             pages += 1
             try:
-                page = self._history_one(row["token"], interval, page_start, page_to, oi=bool(series))
+                page = self._history_one(row, interval, page_start, page_to, oi=bool(series))
             except PluginError as e:
                 self.log(f"history {ticker} {resolution}: {e}", "warn")
                 raise
             for bar in page:
                 merged[bar[0]] = bar
-            # Seconds are capped to two days per Kite call. A weekend/holiday at the newest end
+            # Seconds are capped to a short per-call window. A weekend/holiday at the newest end
             # would otherwise answer zero bars, so keep paging back to the last trading session.
             multi = interval == "day" or (resolution in SECOND_INTERVALS and not page)
             if not multi or (not page and interval == "day") or page_start <= frm or pages >= MAX_DAILY_PAGES:
@@ -1424,7 +1428,7 @@ class Plugin:
                      f"({window}, countBack={count_back})")
             return {"bars": bars}
         if method == "data.events":
-            # The app asks for events on any chart symbol. Only stocks can have corporate actions on Kite — answer
+            # The app asks for events on any chart symbol. Only stocks can have corporate actions — answer
             # derivatives and indices at once, without a master lookup, a REST call or a log line.
             ticker = p["ticker"]
             row = s.instruments.row(ticker)

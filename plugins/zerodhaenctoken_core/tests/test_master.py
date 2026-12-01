@@ -138,6 +138,7 @@ class SearchAndInfo(unittest.TestCase):
         self.assertEqual(info["currency"], "INR")
         self.assertEqual(info["timezone"], "Asia/Kolkata")
         self.assertEqual(info["session"], "0915-1530")
+        self.assertEqual(info["extended"], "0900-1600")  # app derives 0900-0915 / 1530-1600 bands
         self.assertEqual(info["pricescale"], 20)  # one tick = 0.05
         self.assertEqual(info["pointValue"], 1)
         self.assertIn("1", info["intervals"])
@@ -149,8 +150,12 @@ class SearchAndInfo(unittest.TestCase):
         self.assertEqual(info["history"]["minute"], plugin.HISTORY_DAYS_MAX["minute"])
         self.assertEqual(self.source.symbol_info("NCO:GOLD")["history"],
                          dict(plugin.HISTORY_DAYS_MAX))
-        self.assertEqual(self.source.symbol_info("NFO:NIFTY25NOVFUT")["pointValue"], 75)
-        self.assertEqual(self.source.symbol_info("NSE_INDEX:NIFTY")["type"], "index")
+        nfo = self.source.symbol_info("NFO:NIFTY25NOVFUT")
+        self.assertEqual(nfo["pointValue"], 75)
+        self.assertIsNone(nfo["extended"])
+        index = self.source.symbol_info("NSE_INDEX:NIFTY")
+        self.assertEqual(index["type"], "index")
+        self.assertEqual(index["extended"], "0900-1600")
 
     def test_listing_columns_are_offered_as_instrument_fields(self):
         equity_url, sme_url = plugin.NSE_EQUITY_LIST_URL, plugin.NSE_SME_LIST_URL
