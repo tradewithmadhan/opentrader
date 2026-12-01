@@ -1,6 +1,7 @@
 """The instrument master: Kite's CSV normalised into app symbols, searchable, cached across restarts."""
 
 import os
+import shutil
 import socket
 import unittest
 from unittest.mock import patch
@@ -255,6 +256,7 @@ class CompanyInfo(unittest.TestCase):
             self.assertEqual(other._profiles["RELIANCE"]["sector"], "Energy")
             self.assertEqual(fake.count("/metadata.json"), 1, "a restart must not fetch it again")
         finally:
+            shutil.rmtree(folder, ignore_errors=True)
             fake.close()
 
     def test_startup_signals_once_after_metadata_and_reports_are_in(self):

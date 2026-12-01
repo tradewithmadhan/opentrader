@@ -1,5 +1,7 @@
 """Shared ground for the FYERS suites: a throwaway cache, a fake deployment and a captured socket."""
 import json
+import atexit
+import shutil
 import socket
 import sys
 import tempfile
@@ -14,6 +16,17 @@ sys.path.insert(0, str(HERE.parent))
 import plugin  # noqa: E402
 
 KEY = "fake-secret"
+
+# mkdtemp leaves the folder behind; remove every throwaway cache when the suite exits.
+_SUITE_FOLDERS = set()
+
+
+def _clean_suite_folders():
+    for folder in _SUITE_FOLDERS:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+atexit.register(_clean_suite_folders)
 
 
 def point_at(fake):
@@ -34,6 +47,7 @@ def free_port():
 
 def fresh_cache():
     folder = tempfile.mkdtemp(prefix="fyers-suite-")
+    _SUITE_FOLDERS.add(folder)
     plugin.local_app_data = lambda: folder
     return folder
 

@@ -5,8 +5,10 @@ Nothing here touches the real user's cache: `plugin.local_app_data` points at a 
 folder for each source, so the day-stamped files the plugin reads and writes live there.
 """
 
+import atexit
 import json
 import os
+import shutil
 import sys
 import tempfile
 import threading
@@ -22,12 +24,24 @@ import plugin  # noqa: E402
 
 KEY = "test-key-8f2a"  # the suites' API key: never printed, only carried in the requests
 
+# mkdtemp leaves the folder behind; remove every throwaway cache when the suite exits.
+_SUITE_FOLDERS = set()
+
+
+def _clean_suite_folders():
+    for folder in _SUITE_FOLDERS:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+atexit.register(_clean_suite_folders)
+
 EXCHANGES = "NSE,NFO"
 
 
 def fresh_cache():
     """A private cache folder for one source, and the plugin pointed at it."""
     folder = tempfile.mkdtemp(prefix="openalgo-suite-")
+    _SUITE_FOLDERS.add(folder)
     plugin.local_app_data = lambda: folder
     return folder
 

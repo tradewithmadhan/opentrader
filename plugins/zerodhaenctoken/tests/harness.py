@@ -1,7 +1,9 @@
 """Shared ground for the plugin's suites: a throwaway cache, a source wired to the fake Kite, and the app's
 side of the connection captured instead of dialled. Nothing touches the user's real settings or cache.
 """
+import atexit
 import json
+import shutil
 import sys
 import tempfile
 import threading
@@ -17,6 +19,20 @@ import plugin  # noqa: E402
 
 KEY = "test-enctoken-8f2a"  # never printed, only carried in the requests
 
+# mkdtemp leaves the folder behind; remove every throwaway cache when the suite exits.
+_SUITE_FOLDERS = set()
+
+
+def _clean_suite_folders():
+    for folder in _SUITE_FOLDERS:
+        try:
+            shutil.rmtree(folder, ignore_errors=True)
+        except OSError:
+            pass
+
+
+atexit.register(_clean_suite_folders)
+
 # No test should reach the real NSE listing lists; suites that need them patch these constants to the fake.
 plugin.NSE_EQUITY_LIST_URL = "http://127.0.0.1:1/equity.csv"
 plugin.NSE_SME_LIST_URL = "http://127.0.0.1:1/sme.csv"
@@ -24,6 +40,7 @@ plugin.NSE_SME_LIST_URL = "http://127.0.0.1:1/sme.csv"
 
 def fresh_cache():
     folder = tempfile.mkdtemp(prefix="zerodha-suite-")
+    _SUITE_FOLDERS.add(folder)
     plugin.local_app_data = lambda: folder
     return folder
 
