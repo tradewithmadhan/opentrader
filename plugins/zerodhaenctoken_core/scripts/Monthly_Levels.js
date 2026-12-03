@@ -17,7 +17,8 @@
  *   • On every other date the level freezes flat at the last expiry day's H/L.
  *   • 2 linebr plots: Monthly High Level (#00FF00, width 1), Monthly Low Level (#FF0000, width 1).
  *     Both are also drawn as current-expiry lines, width 1.
- *   • overlay = true (price pane). Two inputs: show history / current-expiry line.
+ *   • overlay = true (price pane). Inputs: show history / current-expiry line, plus an optional expiry-bar colour
+ *     (bool + colour input) that recolours every candle whose IST date is in the expiry set.
  *
  * Deviations / notes:
  *   • TV used plottype 11 (stepped line) with a NaN gap on the transition bar. Here the level
@@ -35,6 +36,9 @@ indicator("Monthly Levels (Expiry H/L)", { shorttitle: "Monthly Levels", overlay
 
 const historyEnabled = input.bool(true, "Show History Levels");
 const currentLevelEnabled = input.bool(true, "Show Current Expiry Line");
+const expiryBarColorEnabled = input.bool(false, "Colour expiry bars", { group: "Display", inline: "expirybar", tooltip: "Colour every bar whose IST trading date is an NSE expiry date." });
+// No title: the inline row already labels this with the checkbox, so only the colour swatch is shown.
+const expiryBarColor = input.color("#FFEB3B", "", { group: "Display", inline: "expirybar" });
 
 const EXPIRY_DATES = new Set([
   '29-JAN-2015', '26-FEB-2015', '26-MAR-2015', '30-APR-2015', '28-MAY-2015', '25-JUN-2015',
@@ -157,6 +161,12 @@ const highLevel = makeLevel(true, "#00FF00");
 const lowLevel = makeLevel(false, "#FF0000");
 const highSeries = highLevel.series;
 const lowSeries = lowLevel.series;
+
+// Optional candle override: one boolean series over the chart, so only bars on an expiry date are recoloured.
+if (expiryBarColorEnabled) {
+  const isExpiryBar = eachBar((c) => EXPIRY_DATES.has(utcDate(c.time)));
+  barcolor(color.when(isExpiryBar, expiryBarColor));
+}
 
 if (currentLevelEnabled) {
   let hl = null, ll = null, hLab = null, lLab = null;
