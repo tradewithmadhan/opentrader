@@ -35,11 +35,11 @@ REPORTS = {
     "event_calendar": "https://www.nseindia.in/api/event-calendar",
     "volume_gainers": "https://www.nseindia.in/api/live-analysis-volume-gainers",
     "week52_high": "https://www.nseindia.in/api/live-analysis-data-52weekhighstock",
-    "corporate_announcements": "https://www.nseindia.in/api/corporate-announcements",
+    "board_meetings": "https://www.nseindia.in/api/corporate-board-meetings",
     "security_list": "https://nsearchives.nseindia.in/content/equities/sec_list_{}.csv",
 }
 EVENT_CALENDAR_URL = REPORTS["event_calendar"]
-CORPORATE_URL = REPORTS["corporate_announcements"]
+BOARD_MEETINGS_URL = REPORTS["board_meetings"]
 SECURITY_LIST_URL = REPORTS["security_list"]
 # The .com archive mirrors still answer on their own, but after a .in API call in the same session they can
 # return nothing. Keep .in as the common host and use these only if it fails.
@@ -60,8 +60,8 @@ REPORT_HEADERS = {
                        "Referer": "https://www.nseindia.in/"},
     "week52_high": {"Accept": "application/json,text/plain,*/*",
                     "Referer": "https://www.nseindia.in/"},
-    "corporate_announcements": {"Accept": "application/json,text/plain,*/*",
-                                "Referer": "https://www.nseindia.in/"},
+    "board_meetings": {"Accept": "application/json,text/plain,*/*",
+                       "Referer": "https://www.nseindia.in/"},
     "security_list": {"Accept": "text/csv,*/*", "Referer": HOME},
 }
 # Pages whose cookies the report hosts look for, tried in order until one sets them.
@@ -253,6 +253,17 @@ def parse_security_list(text):
     return out
 
 
+def nse_event_url(report, index="equities", from_date=None, to_date=None):
+    """An NSE event/corporate feed URL with optional segment and date window (dd-mm-yyyy)."""
+    base = REPORTS.get(report) or report
+    params = {"index": index}
+    if from_date:
+        params["from_date"] = from_date
+    if to_date:
+        params["to_date"] = to_date
+    return base + "?" + urllib.parse.urlencode(params)
+
+
 def event_calendar_url(index=None, from_date=None, to_date=None):
     """The calendar URL with optional segment and date window (dd-mm-yyyy, NSE's format)."""
     params = {}
@@ -265,12 +276,22 @@ def event_calendar_url(index=None, from_date=None, to_date=None):
     return EVENT_CALENDAR_URL + ("?" + urllib.parse.urlencode(params) if params else "")
 
 
-def event_calendar_rows(text):
-    """Unique (symbol, purpose) pairs from a calendar answer. Equities use `symbol`, SME uses `bm_symbol`."""
+def board_meetings_url(index="equities", from_date=None, to_date=None):
+    return nse_event_url("board_meetings", index=index, from_date=from_date, to_date=to_date)
+
+
+# Common NSE event classification. Order matters: first match wins.
+def parse_nse_events(text, default_purpose="Event"):
+    """Unique (symbol, purpose, date) rows from an NSE event feed.
+
+    Accepts a bare list or {"data":[...]}. NSE feeds vary in field names across
+    event-calendar and board meetings, so the parser is tolerant.
+    """
     try:
-        rows = json.loads(text)
+        data = json.loads(text)
     except (TypeError, ValueError):
         return []
+    rows = data.get("data") if isinstance(data, dict) else data
     if not isinstance(rows, list):
         return []
     out, seen = [], set()
@@ -281,18 +302,35 @@ def event_calendar_rows(text):
         if not isinstance(symbol, str) or not symbol.strip():
             continue
         symbol = symbol.strip().upper()
-        purpose = row.get("purpose") or row.get("bm_purpose") or "Event"
-        purpose = str(purpose).strip() or "Event"
-        if (symbol, purpose) in seen:
+        purpose = (row.get("purpose") or row.get("bm_purpose") or row.get("subject")
+                   or row.get("desc") or default_purpose)
+        purpose = str(purpose).strip() or default_purpose
+        when = (row.get("an_dt") or row.get("bm_date") or row.get("exDate")
+                or row.get("date") or row.get("from_date") or "")
+        when = str(when).strip()
+        key = (symbol, purpose)
+        if key in seen:
             continue
-        seen.add((symbol, purpose))
-        out.append({"symbol": symbol, "purpose": purpose})
+        seen.add(key)
+        out.append({"symbol": symbol, "purpose": purpose, "date": when})
     return out
 
 
-def corporate_announcements_url(index="equities"):
-    """The announcements URL for an NSE segment (`equities` or `sme`)."""
-    return CORPORATE_URL + "?" + urllib.parse.urlencode({"index": index})
+def event_calendar_rows(text):
+    """Unique (symbol, purpose) pairs from a calendar answer, for compatibility."""
+    out, seen = [], set()
+    for event in parse_nse_events(text):
+        key = (event["symbol"], event["purpose"])
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({"symbol": event["symbol"], "purpose": event["purpose"]})
+    return out
+
+
+def parse_event_calendar(text):
+    """Tickers from a calendar answer, unique and sorted."""
+    return sorted({row["symbol"] for row in event_calendar_rows(text)})
 
 
 def parse_symbol_list(text):
@@ -315,36 +353,6 @@ def parse_volume_gainers(text):
 def parse_52week_high(text):
     """Tickers from the 52-week-high report, which uses the other live analyses' JSON shape."""
     return parse_symbol_list(text)
-
-
-def parse_corporate_announcements(text):
-    """Unique (symbol, purpose, date) rows from NSE's announcements feed."""
-    try:
-        rows = json.loads(text)
-    except (TypeError, ValueError):
-        return []
-    if not isinstance(rows, list):
-        return []
-    out, seen = [], set()
-    for row in rows:
-        if not isinstance(row, dict):
-            continue
-        symbol = row.get("symbol") or row.get("bm_symbol")
-        if not isinstance(symbol, str) or not symbol.strip():
-            continue
-        symbol = symbol.strip().upper()
-        purpose = str(row.get("desc") or "Announcement").strip() or "Announcement"
-        when = str(row.get("an_dt") or "").strip()
-        key = (symbol, purpose, when)
-        if key not in seen:
-            seen.add(key)
-            out.append({"symbol": symbol, "purpose": purpose, "date": when})
-    return out
-
-
-def parse_event_calendar(text):
-    """Tickers from a calendar answer, unique and sorted."""
-    return sorted({row["symbol"] for row in event_calendar_rows(text)})
 
 
 def parse_price_band_hitters(text):
@@ -464,48 +472,60 @@ class NseDataMixin:
         return changed
 
     def _refresh_nse_calendars(self):
-        """Two watchlists from NSE's event calendar: all forthcoming, and today's, equities + SME."""
+        """Forthcoming/today watchlists from NSE event calendar and board meetings."""
         rows = self.instruments.rows
         if not rows:
-            self.log("NSE event calendar: instrument master not loaded yet — validation deferred", category="nse")
+            self.log("NSE event feeds: instrument master not loaded yet — validation deferred", category="nse")
             return False
-        day = datetime.now(TZ_IST).strftime("%d-%m-%Y")
+        now = datetime.now(TZ_IST)
+        day = now.strftime("%d-%m-%Y")
+        ahead = (now + timedelta(days=90)).strftime("%d-%m-%Y")
         groups = (
-            ("NSE all Forthcomming", "nse_upcoming_sections",
-             (event_calendar_url(), event_calendar_url(index="sme"))),
-            ("NSE Today Events", "nse_today_sections",
-             (event_calendar_url(index="equities", from_date=day, to_date=day),
-              event_calendar_url(index="sme", from_date=day, to_date=day))),
+            ("NSE Forthcomming Announcements", "nse_upcoming_sections", (
+                ("event_calendar", event_calendar_url(index="equities", from_date=day, to_date=ahead), "Event"),
+                ("event_calendar", event_calendar_url(index="sme", from_date=day, to_date=ahead), "Event"),
+                ("board_meetings", board_meetings_url("equities", from_date=day, to_date=ahead), "Board Meeting"),
+                ("board_meetings", board_meetings_url("sme", from_date=day, to_date=ahead), "Board Meeting"),
+            )),
+            ("NSE Today Events", "nse_today_sections", (
+                ("event_calendar", event_calendar_url(index="equities", from_date=day, to_date=day), "Event"),
+                ("event_calendar", event_calendar_url(index="sme", from_date=day, to_date=day), "Event"),
+                ("board_meetings", board_meetings_url("equities", from_date=day, to_date=day), "Board Meeting"),
+                ("board_meetings", board_meetings_url("sme", from_date=day, to_date=day), "Board Meeting"),
+            )),
         )
         changed_any = False
-        for label, field, urls in groups:
+        for label, field, sources in groups:
             events = []
             seen = set()
-            for url in urls:
+            for report, url, default_purpose in sources:
                 started = time.monotonic()
-                text = self._nse.get("event_calendar", url=url, timeout=8)
+                text = self._nse.get(report, url=url, timeout=8)
                 status = self._nse.session.last_status
                 elapsed = int((time.monotonic() - started) * 1000)
                 if not text:
                     self.log(f"{label}: check FAILED — no body from {url} "
                              f"(HTTP {status or 'no response'}, {elapsed}ms)", "warn", "nse")
                     continue
-                for event in event_calendar_rows(text):
+                for event in parse_nse_events(text, default_purpose=default_purpose):
                     key = (event["symbol"], event["purpose"])
-                    if key not in seen:
-                        seen.add(key)
-                        events.append(event)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    events.append(event)
             if not events:
                 continue
             found = self._resolve_nse_map({e["symbol"] for e in events}, rows)
-            grouped = {}
+            purposes_by_symbol = {}
             for event in events:
                 symbol = found.get(event["symbol"])
                 if not symbol:
                     continue
-                names = grouped.setdefault(event["purpose"], [])
-                if symbol not in names:
-                    names.append(symbol)
+                purposes_by_symbol.setdefault(symbol, set()).add(event["purpose"])
+            grouped = {}
+            for symbol, purposes in purposes_by_symbol.items():
+                name = "/".join(sorted(purposes))
+                grouped.setdefault(name, []).append(symbol)
             sections = [{"name": purpose, "symbols": sorted(names)[:1000]}
                         for purpose, names in sorted(grouped.items())]
             sections = sections[:1000]
@@ -568,46 +588,6 @@ class NseDataMixin:
                  f"{'; e.g. ' + ', '.join(symbols[:5]) if symbols else ''}", category="nse")
         return changed
 
-    def _refresh_corporate_announcements(self):
-        """Latest NSE announcements (equities + SME), grouped by the announcement's purpose."""
-        events, seen = [], set()
-        for index in ("equities", "sme"):
-            url = corporate_announcements_url(index)
-            started = time.monotonic()
-            text = self._nse.get("corporate_announcements", url=url, timeout=8)
-            status, elapsed = self._nse.session.last_status, int((time.monotonic() - started) * 1000)
-            if not text:
-                self.log(f"NSE Corporate Announcements: check FAILED for {index} — no body "
-                         f"(HTTP {status or 'no response'}, {elapsed}ms)", "warn", "nse")
-                continue
-            for event in parse_corporate_announcements(text):
-                key = (event["symbol"], event["purpose"], event["date"])
-                if key not in seen:
-                    seen.add(key)
-                    events.append(event)
-        rows = self.instruments.rows
-        if not rows or not events:
-            return False
-        found = self._resolve_nse_map({e["symbol"] for e in events}, rows)
-        grouped = {}
-        for event in events:
-            symbol = found.get(event["symbol"])
-            if not symbol:
-                continue
-            names = grouped.setdefault(event["purpose"], [])
-            if symbol not in names:
-                names.append(symbol)
-        sections = [{"name": purpose, "symbols": sorted(names)[:1000]}
-                    for purpose, names in sorted(grouped.items())][:1000]
-        with self.lock:
-            changed = sections != self.corporate_announcements_sections
-            if changed:
-                self.corporate_announcements_sections = sections
-        total = sum(len(s["symbols"]) for s in sections)
-        skipped = sum(1 for e in events if e["symbol"] not in found)
-        self.log(f"NSE Corporate Announcements: {total} validated symbols in {len(sections)} purposes, "
-                 f"{'CHANGED' if changed else 'unchanged'} ({skipped} skipped)", category="nse")
-        return changed
 
     def _refresh_newly_listed(self):
         """Symbols first listed in the last 90 / 180 days, from today's cached listing CSVs."""
@@ -848,7 +828,7 @@ class NseDataMixin:
             lists.append({"id": f"{prefix}-price-band-hitters", "name": "NSE Price Band Hitters",
                           "symbols": list(self.price_band_symbols), "sections": []})
         if self.nse_upcoming_sections:
-            lists.append({"id": f"{prefix}-nse-upcoming", "name": "NSE all Forthcomming",
+            lists.append({"id": f"{prefix}-nse-upcoming", "name": "NSE Forthcomming Announcements",
                           "symbols": [], "sections": self.nse_upcoming_sections})
         if self.nse_today_sections:
             lists.append({"id": f"{prefix}-nse-today-events", "name": "NSE Today Events",
@@ -859,9 +839,6 @@ class NseDataMixin:
         if self.week52_high_symbols:
             lists.append({"id": f"{prefix}-52week-high", "name": "NSE 52 Week High",
                           "symbols": list(self.week52_high_symbols)[:1000], "sections": []})
-        if self.corporate_announcements_sections:
-            lists.append({"id": f"{prefix}-corporate-announcements", "name": "NSE Corporate Announcements",
-                          "symbols": [], "sections": self.corporate_announcements_sections})
         if self.newly_listed_sections:
             lists.append({"id": f"{prefix}-newly-listed", "name": "NSE Newly Listed",
                           "symbols": [], "sections": self.newly_listed_sections})

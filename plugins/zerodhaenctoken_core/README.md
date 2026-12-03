@@ -219,10 +219,12 @@ ticker-prefix → ticker-substring → name/description, spread across the confi
 The plugin speaks **API 12** and uses the upstream features adopted in this fork:
 
 - **Watchlists** (API 4): **Holdings (Zerodha)** is built from today's delivery holdings and refreshed whenever they
-  change. **NSE Price Band Hitters** comes from NSE's live report (see above); **NSE all Forthcomming** and
-  **NSE Today Events** come from NSE's event calendar (all forthcoming rows, and today's equities + SME rows,
-  on the same five-minute cadence), grouped into sections by the report's `purpose`. **NSE Volume Gainers** and
-  **NSE Corporate Announcements** (sections by `desc`) come from NSE's live feeds on the same cadence;
+  change. **NSE Price Band Hitters** comes from NSE's live report (see above); **NSE Forthcomming Announcements** and
+  **NSE Today Events** combine the NSE event calendar and board meetings (both equities and SME, a rolling 90-day
+  forthcoming window and today's date-window rows, on the same five-minute cadence), grouped by the feed's
+  **PURPOSE**. A symbol with multiple purposes appears in one combined section named with `/`
+  (e.g. `Board Meeting Intimation/Fund Raising`).
+  **NSE Volume Gainers** comes from NSE's live feed on the same cadence;
   **NSE Newly Listed** groups symbols first listed in the last 90 / 180 days from the cached listing CSVs (once a day);
   **My Holdings — Upcoming Events** joins our holdings with the event calendar hourly, and **NSE FNO** holds the NSE
   cash stocks that have NFO derivatives, derived from the daily master (218 in today's master; BSE has only index

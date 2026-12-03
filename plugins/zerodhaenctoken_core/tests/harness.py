@@ -15,6 +15,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 
 import fake_kite  # noqa: E402
+import nse  # noqa: E402
 import plugin  # noqa: E402
 
 KEY = "test-enctoken-8f2a"  # never printed, only carried in the requests
@@ -66,11 +67,11 @@ def make_source(fake=None, **extra):
     source._master_url_override = fake.master_url if fake is not None else "http://127.0.0.1:1/instruments"
     if fake is not None:
         for name in ("price_band_hitters", "event_calendar", "volume_gainers", "week52_high",
-                     "corporate_announcements", "security_list"):
+                     "board_meetings", "security_list"):
             source._nse.reports[name] = fake.url + "/nse/" + name
-        plugin.EVENT_CALENDAR_URL = fake.url + "/nse/event_calendar"
-        plugin.CORPORATE_URL = fake.url + "/nse/corporate_announcements"
-        plugin.SECURITY_LIST_URL = fake.url + "/nse/security_list"
+        nse.EVENT_CALENDAR_URL = fake.url + "/nse/event_calendar"
+        nse.BOARD_MEETINGS_URL = fake.url + "/nse/board_meetings"
+        nse.SECURITY_LIST_URL = fake.url + "/nse/security_list"
     return source
 
 

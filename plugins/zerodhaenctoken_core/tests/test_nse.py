@@ -51,20 +51,31 @@ class NseReports(unittest.TestCase):
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{self.server.server_port}"
-        self.saved = nse.WARM_URLS, nse.REPORTS, nse.REPORT_HEADERS
+        self.saved = (nse.WARM_URLS, nse.REPORTS, nse.REPORT_HEADERS,
+                      nse.EVENT_CALENDAR_URL, nse.SECURITY_LIST_URL, nse.BOARD_MEETINGS_URL)
         nse.WARM_URLS = (base + "/",)
-        nse.REPORTS = {"equity": base + "/report?name=equity", "sme": base + "/report?name=sme"}
-        nse.REPORT_HEADERS = {k: {"Accept": "text/csv,*/*"} for k in nse.REPORTS}
+        nse.REPORTS = {
+            "equity": base + "/report?name=equity",
+            "sme": base + "/report?name=sme",
+            "event_calendar": base + "/event_calendar",
+            "board_meetings": base + "/board_meetings",
+            "security_list": base + "/sec_list_{}.csv",
+        }
+        nse.REPORT_HEADERS = {k: {"Accept": "application/json,text/plain,*/*"} for k in nse.REPORTS}
+        nse.EVENT_CALENDAR_URL = nse.REPORTS["event_calendar"]
+        nse.SECURITY_LIST_URL = nse.REPORTS["security_list"]
+        nse.BOARD_MEETINGS_URL = nse.REPORTS["board_meetings"]
 
     def tearDown(self):
-        nse.WARM_URLS, nse.REPORTS, nse.REPORT_HEADERS = self.saved
+        (nse.WARM_URLS, nse.REPORTS, nse.REPORT_HEADERS,
+         nse.EVENT_CALENDAR_URL, nse.SECURITY_LIST_URL, nse.BOARD_MEETINGS_URL) = self.saved
         self.server.shutdown()
         self.server.server_close()
 
     def test_security_list_url_previous_day_and_parser(self):
         from datetime import date
         self.assertEqual(nse.security_list_url(date(2026, 11, 25)),
-                         "https://nsearchives.nseindia.in/content/equities/sec_list_25112026.csv")
+                         nse.SECURITY_LIST_URL.format("25112026"))
         self.assertEqual(nse.previous_trading_day(date(2026, 11, 26)), date(2026, 11, 25))
         self.assertEqual(nse.previous_trading_day(date(2026, 11, 30)), date(2026, 11, 27))
         text = ('Symbol,Series,Security Name,Band,Remarks\n'
@@ -75,24 +86,20 @@ class NseReports(unittest.TestCase):
             {"symbol": "NEWCO", "series": "SM", "band": "2", "remarks": "GSM STAGE - 0"},
         ])
 
-    def test_volume_gainers_and_announcements(self):
-        self.assertIn("index=equities", nse.corporate_announcements_url("equities"))
+    def test_volume_gainers_and_52week_high(self):
         self.assertEqual(nse.parse_volume_gainers('{"data":[{"symbol":"RELIANCE"},{"symbol":"TCS"}]}'),
                          ["RELIANCE", "TCS"])
         self.assertEqual(nse.parse_52week_high('{"data":[{"symbol":"TCS"},{"symbol":"RELIANCE"}]}'),
                          ["RELIANCE", "TCS"])
-        payload = ('[{"symbol":"RELIANCE","desc":"Dividend","an_dt":"26-Nov-2026"},'
-                   '{"bm_symbol":"NEWCO","desc":"Board Meeting","an_dt":"26-Nov-2026"}]')
-        self.assertEqual(nse.parse_corporate_announcements(payload), [
-            {"symbol": "RELIANCE", "purpose": "Dividend", "date": "26-Nov-2026"},
-            {"symbol": "NEWCO", "purpose": "Board Meeting", "date": "26-Nov-2026"},
-        ])
 
-    def test_event_calendar_url_and_both_row_shapes(self):
+    def test_event_urls_and_row_shapes(self):
         day = "26-11-2026"
-        self.assertEqual(nse.event_calendar_url(), "https://www.nseindia.in/api/event-calendar")
+        self.assertEqual(nse.event_calendar_url(), nse.EVENT_CALENDAR_URL)
         self.assertIn("index=equities", nse.event_calendar_url("equities", day, day))
         self.assertIn("from_date=26-11-2026", nse.event_calendar_url("sme", day, day))
+        self.assertIn("board_meetings", nse.board_meetings_url("equities"))
+        self.assertIn("to_date=26-11-2026", nse.board_meetings_url("sme", day, day))
+
         payload = '[{"symbol":"RELIANCE","purpose":"Dividend"},{"bm_symbol":"NEWCO","bm_purpose":"Board Meeting"},{"symbol":"RELIANCE","purpose":"Dividend"}]'
         self.assertEqual(nse.parse_event_calendar(payload), ["NEWCO", "RELIANCE"])
         self.assertEqual(nse.event_calendar_rows(payload), [
@@ -100,6 +107,16 @@ class NseReports(unittest.TestCase):
             {"symbol": "NEWCO", "purpose": "Board Meeting"},
         ])
         self.assertEqual(nse.parse_event_calendar("bad"), [])
+
+    def test_parse_nse_events_is_tolerant(self):
+        payload = ('{"data":[{"symbol":"RELIANCE","subject":"Dividend","exDate":"26-Nov-2026"},'
+                   '{"bm_symbol":"NEWCO","bm_purpose":"Board Meeting","bm_date":"27-Nov-2026"},'
+                   '{"symbol":"RELIANCE","subject":"Dividend","exDate":"26-Nov-2026"}]}')
+        self.assertEqual(nse.parse_nse_events(payload, default_purpose="Event"), [
+            {"symbol": "RELIANCE", "purpose": "Dividend", "date": "26-Nov-2026"},
+            {"symbol": "NEWCO", "purpose": "Board Meeting", "date": "27-Nov-2026"},
+        ])
+        self.assertEqual(nse.parse_nse_events("bad"), [])
 
     def test_price_band_hitters_are_parsed_from_both_sides(self):
         payload = ('{"upper":{"AllSec":{"data":[{"symbol":"RELIANCE"},{"symbol":"TCS"}]}},'

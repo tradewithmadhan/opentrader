@@ -413,7 +413,6 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
         self.nse_today_sections = []  # today's calendar rows, grouped by purpose
         self.volume_gainers_symbols = []  # NSE volume gainers
         self.week52_high_symbols = []  # NSE 52-week-high stocks
-        self.corporate_announcements_sections = []  # latest announcements, grouped by purpose
         self.newly_listed_sections = []  # 90 / 180 day listings from the cached listing CSVs
         self._newly_listed_at = 0.0  # the listing CSVs are day-stamped, so once a day is enough
         self._continuous_map = {}  # continuous symbol → front contract, to spot a monthly roll
@@ -874,7 +873,6 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
                 changed = self._refresh_nse_calendars() or changed
                 changed = self._refresh_volume_gainers() or changed
                 changed = self._refresh_52week_high() or changed
-                changed = self._refresh_corporate_announcements() or changed
                 changed = self._refresh_newly_listed() or changed
                 changed = self._refresh_security_lists() or changed
                 if changed:
@@ -979,7 +977,6 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
             self._refresh_nse_calendars()
             self._refresh_volume_gainers()
             self._refresh_52week_high()
-            self._refresh_corporate_announcements()
             self._refresh_newly_listed()
             self._refresh_security_lists()
             # The last pre-day fetch: sector/industry arrive with the metadata, so declare ready only

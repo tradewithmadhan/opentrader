@@ -424,17 +424,11 @@ class Api8(unittest.TestCase):
             def answer(name, url=None, **kw):
                 if name == "volume_gainers":
                     return json.dumps({"data": [{"symbol": "RELIANCE"}, {"symbol": "TCS"}]})
-                if name == "corporate_announcements":
-                    return json.dumps([{"symbol": "RELIANCE", "desc": "Dividend",
-                                        "an_dt": "26-Nov-2026"}])
                 return ""
 
             source._nse.get = answer
             self.assertTrue(source._refresh_volume_gainers())
             self.assertEqual(source.volume_gainers_symbols, ["NSE:RELIANCE", "NSE:TCS"])
-            self.assertTrue(source._refresh_corporate_announcements())
-            self.assertEqual(source.corporate_announcements_sections,
-                             [{"name": "Dividend", "symbols": ["NSE:RELIANCE"]}])
 
             day = plugin.datetime.now(plugin.TZ_IST).strftime("%Y-%m-%d")
             cache = plugin.plugin_data_dir() / "cache"
@@ -457,9 +451,9 @@ class Api8(unittest.TestCase):
             self.assertTrue(source.send_watchlists())
             sent = {w["id"]: w["name"] for w in app.sock.payloads("data.watchlists")[-1]["watchlists"]}
             self.assertEqual(sent["zerodha-volume-gainers"], "NSE Volume Gainers")
-            self.assertEqual(sent["zerodha-corporate-announcements"], "NSE Corporate Announcements")
             self.assertEqual(sent["zerodha-newly-listed"], "NSE Newly Listed")
             self.assertEqual(sent["zerodha-holdings-events"], "My Holdings — Upcoming Events")
+            self.assertNotIn("zerodha-corporate-announcements", sent)
         finally:
             app.alive = False
             fake.close()
@@ -470,28 +464,35 @@ class Api8(unittest.TestCase):
         app = harness.make_plugin(source)
         try:
             source.instruments.ensure()
-            equities = json.dumps([{"symbol": "RELIANCE", "purpose": "Dividend"},
-                                   {"symbol": "TCS", "purpose": "Fund Raising"}])
-            sme = json.dumps([{"bm_symbol": "NEWCO", "bm_purpose": "Board Meeting"}])
 
             def answer(name, url=None, **kw):
-                return sme if "index=sme" in (url or "") else equities
+                url = url or ""
+                sme = "index=sme" in url
+                if name == "event_calendar":
+                    return json.dumps([{"bm_symbol": "NEWCO", "bm_purpose": "Board Meeting"}] if sme
+                                      else [{"symbol": "RELIANCE", "purpose": "Dividend"},
+                                            {"symbol": "TCS", "purpose": "Fund Raising"}])
+                if name == "board_meetings":
+                    return json.dumps([{"bm_symbol": "TCS", "bm_purpose": "Board Meeting"}] if sme
+                                      else [{"symbol": "RELIANCE", "purpose": "Board Meeting"}])
+                return ""
 
             source._nse.get = answer
             self.assertTrue(source._refresh_nse_calendars())
             expected = [
                 {"name": "Board Meeting", "symbols": ["NSE:NEWCO"]},
-                {"name": "Dividend", "symbols": ["NSE:RELIANCE"]},
-                {"name": "Fund Raising", "symbols": ["NSE:TCS"]},
+                {"name": "Board Meeting/Dividend", "symbols": ["NSE:RELIANCE"]},
+                {"name": "Board Meeting/Fund Raising", "symbols": ["NSE:TCS"]},
             ]
             self.assertEqual(source.nse_upcoming_sections, expected)
             self.assertEqual(source.nse_today_sections, expected)
             self.assertTrue(source.send_watchlists())
             sent = {w["id"]: w for w in app.sock.payloads("data.watchlists")[-1]["watchlists"]}
-            self.assertEqual(sent["zerodha-nse-upcoming"]["name"], "NSE all Forthcomming")
+            self.assertEqual(sent["zerodha-nse-upcoming"]["name"], "NSE Forthcomming Announcements")
             self.assertEqual(sent["zerodha-nse-upcoming"]["sections"], expected)
             self.assertEqual(sent["zerodha-nse-today-events"]["name"], "NSE Today Events")
             self.assertEqual(sent["zerodha-nse-today-events"]["sections"], expected)
+            self.assertNotIn("zerodha-corporate-announcements", sent)
         finally:
             app.alive = False
             fake.close()
