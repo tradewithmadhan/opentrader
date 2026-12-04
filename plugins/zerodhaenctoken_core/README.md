@@ -22,6 +22,11 @@ The token expires when the Kite session ends (usually overnight). When that happ
 one with a dialog; repeat the steps above. Your user id is read from the Kite profile, so you only need to fill
 it in if that lookup fails.
 
+A broker module can also read an **Auth token** setting instead of the enctoken: the broker owns the choice of which
+auth fields it needs (`AUTH_FIELDS` in `kiteenctoken.py`). With this Kite broker, set **either** Enctoken or Auth token;
+if both are set the enctoken wins. Both are stored in the credential store and redacted from logs, and the refresh
+dialog writes back to whichever field was in use.
+
 **Re-enter the enctoken after installing a new release version.** It is a `password` setting kept in the system
 credential store per plugin version; upgrading does not carry the value over. Until you re-enter it the log says
 `enctoken=empty`, history refuses to run and no ticks arrive, while symbol search still works from the public

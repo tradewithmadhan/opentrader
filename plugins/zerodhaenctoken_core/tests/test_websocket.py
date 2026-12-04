@@ -267,6 +267,20 @@ class Url(unittest.TestCase):
 
 
 class Auth(unittest.TestCase):
+    def test_authtoken_can_replace_enctoken_and_is_redacted(self):
+        fake = fake_kite.FakeKite()
+        source = harness.make_source(fake)
+        try:
+            source.configure(harness.settings(fake, enctoken="", authtoken="alt-token"))
+            self.assertEqual(source.enctoken, "alt-token")
+            self.assertEqual(source.auth_field, "authtoken")
+            self.assertIn("enctoken=empty", source.credential_state())
+            self.assertIn("authtoken=set", source.credential_state())
+            self.assertIn("alt-token", source.secret_values())
+            self.assertNotIn("alt-token", source.clean("token alt-token leaked"))
+        finally:
+            fake.close()
+
     def test_a_refused_enctoken_asks_the_user_and_recovers(self):
         fake = fake_kite.FakeKite()
         fake.ws.reject = True
@@ -299,7 +313,7 @@ class Api8(unittest.TestCase):
         names = {s["name"] for s in scripts.values()}
         self.assertIn("Monthly Levels (Expiry H/L)", names)
         self.assertIn("MA Cloud", names)
-        self.assertIn("CustomOne 5 values", names)
+        self.assertNotIn("CustomOne 5 values", names)
         self.assertIn("EMA Cross Strategy", names)
         self.assertEqual(scripts["EMA_Cross_Strategy"]["kind"], "strategy")
         self.assertTrue(all(s["kind"] == "indicator" for sid, s in scripts.items()

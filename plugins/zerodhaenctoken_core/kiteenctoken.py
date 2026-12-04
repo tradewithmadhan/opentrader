@@ -282,7 +282,12 @@ class KiteBrokerMixin:
         return interval
 
     # Credentials belong to the broker. Core only calls these hooks; it never names a setting.
-    enctoken = ""
+    # The broker decides which fields it needs; today's Kite source accepts either enctoken or authtoken.
+    AUTH_FIELDS = ("enctoken", "authtoken")
+    enctoken = ""  # the active token, whichever auth field supplied it
+    authtoken = ""
+    auth_field = "enctoken"
+    _auth = {}
     prompt_id = "enctoken-refresh"
 
     @staticmethod
@@ -293,17 +298,35 @@ class KiteBrokerMixin:
             text = text[1:-1].strip()
         return text
 
+    @classmethod
+    def auth_values(cls, settings):
+        """All auth fields this broker reads, cleaned, in priority order."""
+        return {name: cls.clean_credential(settings.get(name)) for name in cls.AUTH_FIELDS}
+
     def apply_credentials(self, settings):
-        self.enctoken = self.clean_credential(settings.get("enctoken"))
+        values = self.auth_values(settings)
+        self.auth_field = next((name for name in self.AUTH_FIELDS if values[name]), self.AUTH_FIELDS[0])
+        # The broker's own token: the first auth field it has, so the REST/WS code stays unchanged.
+        self.enctoken = values[self.auth_field]
+        self.authtoken = values["authtoken"]
+        self._auth = values
 
     def credentials_changed(self, settings):
-        return self.clean_credential(settings.get("enctoken")) != getattr(self, "enctoken", "")
+        return self.auth_values(settings) != getattr(self, "_auth", {})
 
     def secret_values(self):
-        return (getattr(self, "enctoken", ""),)
+        values = getattr(self, "_auth", {})
+        if not values:  # a caller may set the token directly before configure()
+            values = {name: getattr(self, name, "") for name in self.AUTH_FIELDS}
+            values["enctoken"] = getattr(self, "enctoken", "")
+        return tuple(dict.fromkeys(v for v in values.values() if v))
 
     def credential_state(self):
-        return f"enctoken={'set' if getattr(self, 'enctoken', '') else 'empty'}"
+        values = getattr(self, "_auth", {})
+        if not values:
+            values = {name: getattr(self, name, "") for name in self.AUTH_FIELDS}
+        return ", ".join(f"{name}={'set' if values.get(name) else 'empty'}"
+                         for name in self.AUTH_FIELDS)
 
     def auth_failed(self):
         """A 403 on the stream: ask for a fresh enctoken instead of leaving the feed dead until a restart."""
@@ -316,8 +339,8 @@ class KiteBrokerMixin:
         p = self.plugin
         if p and p.alive:
             p.notify("plugin.prompt", {
-                "id": self.prompt_id, "title": "Zerodha enctoken expired",
-                "message": "Log in at kite.zerodha.com, copy the enctoken cookie, and paste it here.",
+                "id": self.prompt_id, "title": "Zerodha access token expired",
+                "message": "Log in at kite.zerodha.com, copy the enctoken cookie (or an auth token), and paste it here.",
                 "input": "password", "image": None,
             })
 
@@ -331,8 +354,9 @@ class KiteBrokerMixin:
                 self.awaiting_token = False
                 self.log("Enctoken refresh cancelled; the stream stays stopped", "warn")
                 return
-            self.enctoken = self.clean_credential(value)
-            self.settings["enctoken"] = self.enctoken
+            new_value = self.clean_credential(value)
+            self.apply_credentials({**self.settings, self.auth_field: new_value})
+            self.settings = {**self.settings, self.auth_field: new_value}
             self.awaiting_token = False
             gen = self.ws_generation + 1
         self.log("Enctoken refreshed; reconnecting")

@@ -11,6 +11,8 @@
   "settings": [
     { "key": "enctoken", "label": "Enctoken", "type": "text", "default": "",
       "help": "Log in at kite.zerodha.com and copy the 'enctoken' cookie." },
+    { "key": "authtoken", "label": "Auth token (alternative)", "type": "text", "default": "",
+      "help": "Token for brokers that need an auth token instead of the enctoken; enctoken wins when both are set." },
     { "key": "quoteIntervalMs", "label": "Minimum ms between a symbol's chart updates", "type": "text", "default": "0" },
     { "key": "maxQuotesPerSecond", "label": "Maximum chart quote updates per second", "type": "text", "default": "200" },
     { "key": "toastPosition", "label": "Toast position", "type": "select", "default": "top-right",
