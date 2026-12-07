@@ -32,6 +32,7 @@ import urllib.parse
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+import bse
 import nse
 from httpcommon import BROWSER_UA
 from kiteenctoken import (AuthError, Broker, CHUNK_DAYS, CONTINUOUS_SUFFIX, Identity, stream_stats, wire_id,
@@ -39,6 +40,7 @@ from kiteenctoken import (AuthError, Broker, CHUNK_DAYS, CONTINUOUS_SUFFIX, Iden
                          HOUR_INTERVALS, MASTER_CACHE_VERSION, MAX_DAILY_PAGES, PluginError,
                          SECOND_INTERVALS, SERVED_INTERVALS, num, parse_master_csv)
 from companymeta import CompanyMetaMixin
+from bse import BseDataMixin
 from nse import NseDataMixin, PRICE_BAND_POLL_SEC
 
 # This machine's IPv6 path to the broker can stall for ~40 s while IPv4 answers in ~20 ms. Browsers try both
@@ -56,7 +58,7 @@ def _ipv4_first_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
 
 socket.getaddrinfo = _ipv4_first_getaddrinfo
 
-PLUGIN_VERSION = "0.8.0"
+PLUGIN_VERSION = "0.8.8"
 # Plugin API 12: 3 = password settings / data folder / prompts / provides, 4 = data.watchlists,
 # 5 = data.events, 6 = extra series (OI) and instrument values (fields), 7 = broker pages (Holdings),
 # 8 = data.symbolInfoChanged, plugin.toast and data.scripts, 9 = tradeTicker (continuous futures),
@@ -361,7 +363,7 @@ class Instruments:
 
 
 
-class Source(CompanyMetaMixin, NseDataMixin, Broker):
+class Source(CompanyMetaMixin, BseDataMixin, NseDataMixin, Broker):
     # ── the source you replace: every method is called from an app request; keep the return shapes ──
     def __init__(self):
         self.plugin = None
@@ -408,11 +410,20 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
         self._listings_day = None
         self._listings_loading = None  # single-flight event for the two public CSVs
         self._nse = nse.Client(timeout=5)  # one session for every NSE report; never logs a token (NSE needs none)
+        self._bse = bse.Client(timeout=10)  # one session for every BSE report; never logs a token (BSE needs none)
         self.price_band_symbols = []  # whole NSE symbols from the latest price-band-hitter report
         self.nse_upcoming_sections = []  # all forthcoming calendar rows, grouped by purpose
         self.nse_today_sections = []  # today's calendar rows, grouped by purpose
         self.volume_gainers_symbols = []  # NSE volume gainers
         self.week52_high_symbols = []  # NSE 52-week-high stocks
+        self.bse_week52_high_symbols = []  # BSE 52-week-high stocks
+        self.bse_week52_low_symbols = []  # BSE 52-week-low stocks
+        self.bse_all_time_high_symbols = []  # BSE 52-week-high stocks that are also all-time highs
+        self.bse_all_time_low_symbols = []  # BSE 52-week-low stocks that are also all-time lows
+        self.bse_circuit_upper_symbols = []  # BSE upper circuit stocks
+        self.bse_circuit_lower_symbols = []  # BSE lower circuit stocks
+        self.bse_board_sections = []  # BSE board meetings grouped by PURPOSE_NAME
+        self._bse_board_day = None
         self.newly_listed_sections = []  # 90 / 180 day listings from the cached listing CSVs
         self._newly_listed_at = 0.0  # the listing CSVs are day-stamped, so once a day is enough
         self._continuous_map = {}  # continuous symbol → front contract, to spot a monthly roll
@@ -828,8 +839,8 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
         return True
 
     def watchlists(self):
-        """Built-in lists: the broker's first, then NSE's."""
-        return self.broker_watchlists() + self.nse_watchlists()
+        """Built-in lists: the broker's first, then NSE's, then BSE's."""
+        return self.broker_watchlists() + self.nse_watchlists() + self.bse_watchlists()
 
     def merged_watchlists(self):
         """Local sample lists first; a remote list with the same id wins."""
@@ -873,10 +884,13 @@ class Source(CompanyMetaMixin, NseDataMixin, Broker):
                 changed = self._refresh_nse_calendars() or changed
                 changed = self._refresh_volume_gainers() or changed
                 changed = self._refresh_52week_high() or changed
+                changed = self._refresh_bse_52week() or changed
+                changed = self._refresh_bse_circuit() or changed
+                changed = self._refresh_bse_board_meetings() or changed
                 changed = self._refresh_newly_listed() or changed
                 changed = self._refresh_security_lists() or changed
                 if changed:
-                    self.push_watchlists()
+                    self.plugin.push_watchlists()
             except Exception as e:  # noqa: BLE001 - an NSE failure must never break the plugin
                 self.log(f"NSE reports not read: {self.clean(str(e))}", "warn", "nse")
             if self._price_band_stop.wait(PRICE_BAND_POLL_SEC):
