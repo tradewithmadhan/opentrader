@@ -1,0 +1,36 @@
+{
+  "id": "nse-api",
+  "name": "NSE (official charting API)",
+  "version": "0.1.8",
+  "publisher": "tradewithmadhan",
+  "description": "Exchange symbols and historical bars from the official NSE charting API. No login and no live stream: charts are refreshed by opening or scrolling them.",
+  "api": 12,
+  "provides": ["datafeed"],
+  "exchanges": ["NSEAPI"],
+  "runtime": { "type": "process", "entry": "bin/nse-api.exe", "args": [] },
+  "settings": [
+    { "key": "quoteIntervalMs", "label": "Minimum ms between a symbol's chart updates", "type": "text", "default": "0",
+      "help": "Reserved for live sources; this source has no stream, so charts refresh when the app asks for bars." },
+    { "key": "maxQuotesPerSecond", "label": "Maximum chart quote updates per second", "type": "text", "default": "200",
+      "help": "Reserved for live sources; this source sends no live quotes." },
+    { "key": "toastPosition", "label": "Toast position", "type": "select", "default": "top-right",
+      "options": [
+        { "value": "top-left", "label": "Top left" }, { "value": "top-center", "label": "Top center" },
+        { "value": "top-right", "label": "Top right" }, { "value": "bottom-left", "label": "Bottom left" },
+        { "value": "bottom-center", "label": "Bottom center" }, { "value": "bottom-right", "label": "Bottom right" }
+      ],
+      "help": "Where this plugin's toasts ask to appear; the app's own toast setting can still override it." },
+    { "key": "pluginDataUrl", "label": "Remote plugin data folder URL", "type": "text", "default": "",
+      "help": "Raw folder URL holding scripts.json and/or watchlists.json. Each file is optional." },
+    { "key": "scriptPollSec", "label": "Remote indicators check interval (seconds)", "type": "text", "default": "300",
+      "help": "Minimum 60 seconds. No notification is sent when the remote list is unchanged." },
+    { "key": "logApi", "label": "Log REST/API to file", "type": "bool", "default": "true",
+      "help": "Writes settings and history requests to nse-api.log in the plugin data folder." },
+    { "key": "logNse", "label": "Log NSE requests to file", "type": "bool", "default": "true",
+      "help": "Writes every report check (listing CSVs, price bands and event calendars) to nse-nse.log." },
+    { "key": "logDebug", "label": "Log verbose details", "type": "bool", "default": "false",
+      "help": "Also logs stream subscription details, when any." }
+  ],
+  "homepage": "https://github.com/tradewithmadhan/opentrader",
+  "platforms": ["windows"]
+}

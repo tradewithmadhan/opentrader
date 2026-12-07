@@ -1,0 +1,26 @@
+{
+  "id": "nse-api",
+  "name": "NSE (official charting API, development)",
+  "version": "0.1.8-dev",
+  "publisher": "tradewithmadhan",
+  "description": "The NSE data plugin while it is developed: you run plugin.py yourself, the app writes where to connect.",
+  "api": 12,
+  "provides": ["datafeed"],
+  "exchanges": ["NSEAPI"],
+  "runtime": { "type": "external", "connectionFile": "{localAppData}/OpenTraderPlugins/nse-api-dev.json" },
+  "settings": [
+    { "key": "quoteIntervalMs", "label": "Minimum ms between a symbol's chart updates", "type": "text", "default": "0" },
+    { "key": "maxQuotesPerSecond", "label": "Maximum chart quote updates per second", "type": "text", "default": "200" },
+    { "key": "toastPosition", "label": "Toast position", "type": "select", "default": "top-right",
+      "options": [
+        { "value": "top-left", "label": "Top left" }, { "value": "top-center", "label": "Top center" },
+        { "value": "top-right", "label": "Top right" }, { "value": "bottom-left", "label": "Bottom left" },
+        { "value": "bottom-center", "label": "Bottom center" }, { "value": "bottom-right", "label": "Bottom right" }
+      ] },
+    { "key": "pluginDataUrl", "label": "Remote plugin data folder URL", "type": "text", "default": "" },
+    { "key": "scriptPollSec", "label": "Remote indicators check interval (seconds)", "type": "text", "default": "300" },
+    { "key": "logApi", "label": "Log REST/API to file", "type": "bool", "default": "true" },
+    { "key": "logNse", "label": "Log NSE requests to file", "type": "bool", "default": "true" },
+    { "key": "logDebug", "label": "Log verbose details", "type": "bool", "default": "false" }
+  ]
+}
