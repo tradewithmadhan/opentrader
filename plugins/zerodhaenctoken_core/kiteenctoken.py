@@ -361,6 +361,8 @@ class KiteBrokerMixin:
             gen = self.ws_generation + 1
         self.log("Enctoken refreshed; reconnecting")
         self._start_ws(gen)
+        # The new stream starts with no tokens: push the tickers we still hold so it re-subscribes on connect.
+        self.forward_subscription()
         threading.Thread(target=self._after_token_refresh, daemon=True, name="TokenRecovery").start()
 
     def _after_token_refresh(self):
@@ -370,6 +372,8 @@ class KiteBrokerMixin:
             self._load_listings()
         except Exception as e:  # noqa: BLE001 - a slow source must not block the notification
             self.log(f"Reference data after token refresh not ready: {e}", "warn")
+        # The first forward may have run before the master was ready; fill any tickers it could not map.
+        self.forward_subscription()
         p = self.plugin
         if p and p.alive:
             p.notify("data.symbolInfoChanged", {})

@@ -58,7 +58,7 @@ def _ipv4_first_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
 
 socket.getaddrinfo = _ipv4_first_getaddrinfo
 
-PLUGIN_VERSION = "0.8.8"
+PLUGIN_VERSION = "0.9.0"
 # Plugin API 12: 3 = password settings / data folder / prompts / provides, 4 = data.watchlists,
 # 5 = data.events, 6 = extra series (OI) and instrument values (fields), 7 = broker pages (Holdings),
 # 8 = data.symbolInfoChanged, plugin.toast and data.scripts, 9 = tradeTicker (continuous futures),
@@ -1006,6 +1006,9 @@ class Source(CompanyMetaMixin, BseDataMixin, NseDataMixin, Broker):
         threading.Thread(target=load_master, daemon=True).start()
         if changed or self.ws is None:
             self._start_ws(gen)
+            # A replaced stream starts with no tokens. The app doesn't re-send data.subscribe on a token change
+            # (its ticker set didn't change), so hand it the tickers we still hold before it connects.
+            self.forward_subscription()
         if self.broker_enabled and self.broker_poll is None:
             self.broker_poll = threading.Thread(target=self._poll_loop, daemon=True, name=Identity.thread_name("Poll"))
             self.broker_poll.start()

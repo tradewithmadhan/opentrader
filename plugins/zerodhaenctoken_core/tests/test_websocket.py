@@ -80,6 +80,20 @@ class Stream(unittest.TestCase):
         self.assertEqual(self.source.quote_interval, 150)
         self.assertEqual(self.source.max_quotes_per_second, 75)
 
+    def test_a_new_token_reuses_the_existing_subscriptions(self):
+        # The daily enctoken update arrives as plugin.configure, without a new data.subscribe from the app.
+        token = self.source.instruments.row("NSE:RELIANCE")["token"]
+        self.subscribed("NSE:RELIANCE")
+        before = len(self.fake.ws.actions())
+        self.source.configure(harness.settings(self.fake, enctoken="daily-fresh-token"))
+        self.assertEqual(self.source.enctoken, "daily-fresh-token")
+        # The replaced stream must hold the ticker we already had and subscribe it on connect.
+        self.assertTrue(harness.wait_until(
+            lambda: self.source.ws is not None and self.source.ws.connected and token in self.source.ws.tokens,
+            5.0))
+        self.assertTrue(any(a.get("a") == "subscribe" and token in (a.get("v") or [])
+                            for a in self.fake.ws.actions()[before:]))
+
     def test_global_quote_budget_caps_a_frame_and_counts_the_drops(self):
         self.source.max_quotes_per_second = 2
         self.source._quote_tokens = 2.0

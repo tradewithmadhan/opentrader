@@ -460,16 +460,25 @@ class BseDataMixin:
         atl = list(getattr(self, "bse_all_time_low_symbols", []) or [])[:1000]
         upper = list(getattr(self, "bse_circuit_upper_symbols", []) or [])[:1000]
         lower = list(getattr(self, "bse_circuit_lower_symbols", []) or [])[:1000]
-        if high:
-            sections = [{"name": "52 Week High", "symbols": high}]
+        # The app keeps each symbol only once per list, so the sections must be disjoint: an all-time
+        # high is also a 52-week high, but belongs only in the All time High section.
+        ath_set, atl_set = set(ath), set(atl)
+        rest_high = [s for s in high if s not in ath_set]
+        rest_low = [s for s in low if s not in atl_set]
+        if high or ath:
+            sections = []
             if ath:
                 sections.append({"name": "All time High", "symbols": ath})
+            if rest_high:
+                sections.append({"name": "52 Week High", "symbols": rest_high})
             lists.append({"id": f"{prefix}-bse-52week-high", "name": "BSE 52 Week High",
                           "symbols": [], "sections": sections})
-        if low:
-            sections = [{"name": "52 Week Low", "symbols": low}]
+        if low or atl:
+            sections = []
             if atl:
                 sections.append({"name": "All time Low", "symbols": atl})
+            if rest_low:
+                sections.append({"name": "52 Week Low", "symbols": rest_low})
             lists.append({"id": f"{prefix}-bse-52week-low", "name": "BSE 52 Week Low",
                           "symbols": [], "sections": sections})
         if upper or lower:

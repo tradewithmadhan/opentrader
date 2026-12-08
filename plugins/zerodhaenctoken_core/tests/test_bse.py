@@ -167,14 +167,15 @@ class BseWatchlist(unittest.TestCase):
         self.assertEqual(lists[0]["id"], "zerdha-bse-52week-high")
         self.assertEqual(lists[0]["name"], "BSE 52 Week High")
         self.assertEqual(lists[0]["symbols"], [])
+        # All-time-high stocks belong only to "All time High"; the 52W section holds the rest.
         self.assertEqual(lists[0]["sections"], [
-            {"name": "52 Week High", "symbols": ["BSE:AARTIPHARM", "BSE:RELIANCE"]},
             {"name": "All time High", "symbols": ["BSE:AARTIPHARM"]},
+            {"name": "52 Week High", "symbols": ["BSE:RELIANCE"]},
         ])
         self.assertEqual(lists[1]["id"], "zerdha-bse-52week-low")
         self.assertEqual(lists[1]["name"], "BSE 52 Week Low")
         self.assertEqual(lists[1]["symbols"], [])
         self.assertEqual(lists[1]["sections"], [
-            {"name": "52 Week Low", "symbols": ["BSE:AARVI", "BSE:ABC"]},
             {"name": "All time Low", "symbols": ["BSE:AARVI"]},
+            {"name": "52 Week Low", "symbols": ["BSE:ABC"]},
         ])
