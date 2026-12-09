@@ -58,7 +58,7 @@ def _ipv4_first_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
 
 socket.getaddrinfo = _ipv4_first_getaddrinfo
 
-PLUGIN_VERSION = "0.9.0"
+PLUGIN_VERSION = "0.9.1"
 # Plugin API 12: 3 = password settings / data folder / prompts / provides, 4 = data.watchlists,
 # 5 = data.events, 6 = extra series (OI) and instrument values (fields), 7 = broker pages (Holdings),
 # 8 = data.symbolInfoChanged, plugin.toast and data.scripts, 9 = tradeTicker (continuous futures),
@@ -820,22 +820,16 @@ class Source(CompanyMetaMixin, BseDataMixin, NseDataMixin, Broker):
         return list(merged.values())[:MAX_SCRIPTS]
 
     def send_scripts(self):
-        """Send the whole set only when it changed; toast on a remote change."""
+        """Send the whole set only when it changed. No toast: built-in lists refresh on their own."""
         scripts = self.merged_scripts()
         by_id = {s["id"]: s for s in scripts}
         with self.lock:
             if by_id == self._sent_scripts:
                 return False
-            previous = self._sent_scripts
-            new = [s["name"] for sid, s in by_id.items() if sid not in previous]
             self._sent_scripts = by_id
         p = self.plugin
         if p and p.alive:
             p.notify("data.scripts", {"scripts": scripts})
-            if new:
-                self.toast("info", "New plugin indicators: " + ", ".join(new[:4]))
-            elif previous and previous != by_id:
-                self.toast("info", "Plugin indicators updated from the remote manifest")
         return True
 
     def watchlists(self):
@@ -849,22 +843,16 @@ class Source(CompanyMetaMixin, BseDataMixin, NseDataMixin, Broker):
         return list(merged.values())[:100]
 
     def send_watchlists(self):
-        """Send the whole set only when it changed; toast on a remote change."""
+        """Send the whole set only when it changed. No toast: the built-in lists change every 5 min."""
         lists = self.merged_watchlists()
         by_id = {w["id"]: w for w in lists}
         with self.lock:
             if by_id == self._sent_watchlists:
                 return False
-            previous = self._sent_watchlists
-            new = [w["name"] for wid, w in by_id.items() if wid not in previous]
             self._sent_watchlists = by_id
         p = self.plugin
         if p and p.alive:
             p.notify("data.watchlists", {"watchlists": lists})
-            if new:
-                self.toast("info", "New plugin watchlists: " + ", ".join(new[:4]))
-            elif previous and previous != by_id:
-                self.toast("info", "Plugin watchlists updated from the remote manifest")
         return True
 
 
@@ -959,12 +947,17 @@ class Source(CompanyMetaMixin, BseDataMixin, NseDataMixin, Broker):
             self._remote_watchlists = self._read_watchlist_cache() if self._data_url() else {}
         self.send_scripts()
         self.send_watchlists()
-        if self._data_url() and (self._script_poll_thread is None or not self._script_poll_thread.is_alive()):
+        # The remote poll exists only while a remote URL is configured. Stop it when the URL is cleared.
+        if self._data_url():
+            if self._script_poll_thread is None or not self._script_poll_thread.is_alive():
+                self._script_stop.set()
+                self._script_stop = threading.Event()
+                self._script_poll_thread = threading.Thread(target=self._script_poll_loop, daemon=True,
+                                                            name="RemoteScripts")
+                self._script_poll_thread.start()
+        elif self._script_poll_thread is not None:
             self._script_stop.set()
-            self._script_stop = threading.Event()
-            self._script_poll_thread = threading.Thread(target=self._script_poll_loop, daemon=True,
-                                                        name="RemoteScripts")
-            self._script_poll_thread.start()
+            self._script_poll_thread = None
         if self._price_band_thread is None or not self._price_band_thread.is_alive():
             self._price_band_stop = threading.Event()
             self._price_band_thread = threading.Thread(target=self._price_band_loop, daemon=True,

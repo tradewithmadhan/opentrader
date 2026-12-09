@@ -655,6 +655,30 @@ class Api8(unittest.TestCase):
         finally:
             fake.close()
 
+    def test_remote_poll_runs_only_while_a_url_is_configured(self):
+        fake = fake_kite.FakeKite()
+        source = harness.make_source(fake)
+        app = harness.make_plugin(source)
+        try:
+            source.instruments.ensure()
+            # No remote URL: no poll thread at all.
+            source.configure(harness.settings(fake))
+            self.assertIsNone(source._script_poll_thread)
+            # With a URL: the thread starts.
+            source.configure(harness.settings(fake, pluginDataUrl="http://example.test/plugin-indicators"))
+            thread = source._script_poll_thread
+            stop_event = source._script_stop
+            self.assertIsNotNone(thread)
+            # Clearing the URL stops the thread.
+            source.configure(harness.settings(fake))
+            self.assertTrue(stop_event.is_set())
+            self.assertIsNone(source._script_poll_thread)
+        finally:
+            source._script_stop.set()
+            source._price_band_stop.set()
+            app.alive = False
+            fake.close()
+
     def test_remote_manifest_overrides_local_and_only_notifies_on_change(self):
         fake = fake_kite.FakeKite()
         source = harness.make_source(fake)
@@ -675,8 +699,7 @@ class Api8(unittest.TestCase):
             self.assertTrue(source.send_scripts())
             self.assertEqual(len(app.sock.payloads("data.scripts")), 1)
             self.assertIn("new_study", merged)
-            self.assertTrue(any(t["message"].startswith("New plugin indicators:")
-                                for t in app.sock.payloads("plugin.toast")))
+            self.assertEqual(self_payloads(app, "plugin.toast"), [], "indicator sends stay silent")
             self.assertFalse(source.send_scripts(), "an unchanged set is not sent again")
             self.assertEqual(len(app.sock.payloads("data.scripts")), 1)
         finally:
@@ -711,7 +734,7 @@ class Api8(unittest.TestCase):
             self.assertTrue(source.send_watchlists())
             lists = app.sock.payloads("data.watchlists")[-1]["watchlists"]
             self.assertIn("remote-list", [w["id"] for w in lists])
-            self.assertTrue(any("Remote list" in t["message"] for t in app.sock.payloads("plugin.toast")))
+            self.assertEqual(self_payloads(app, "plugin.toast"), [], "watchlist sends stay silent")
             self.assertFalse(source.send_watchlists(), "unchanged watchlists send nothing")
         finally:
             app.alive = False
@@ -737,7 +760,7 @@ class Api8(unittest.TestCase):
             self.assertTrue(source.send_watchlists())
             sent = app.sock.payloads("data.watchlists")[-1]["watchlists"]
             self.assertIn("zerodha-holdings", [w["id"] for w in sent])
-            self.assertTrue(any("Holdings (Zerodha)" in t["message"] for t in app.sock.payloads("plugin.toast")))
+            self.assertEqual(self_payloads(app, "plugin.toast"), [], "watchlist sends stay silent")
         finally:
             app.alive = False
             fake.close()
