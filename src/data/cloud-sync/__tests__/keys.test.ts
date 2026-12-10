@@ -41,6 +41,8 @@ const STAYS: Record<string, string[]> = {
     "ot:plugin-toasts:position", "ot:local-folders", "ot:local-series-hours", "ot:lab:runs", "ot:assistant:chats:v1",
   ],
   "replaced by another key": ["ot:watchlist:notes:v1"],
+  // Fork-only: broker credentials and the chosen data source are this computer's; drawing images are local files.
+  "fork-only data settings and images": ["ot:broker:", "ot:data-source", "ot:drawing-image:"],
 };
 
 const stays = Object.values(STAYS).flat();
