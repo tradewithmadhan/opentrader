@@ -1,12 +1,12 @@
 # Fork overview — tradewithmadhan/opentrader `sample-web-clean`
 
-Generated from git. Base: upstream `0.4.28`; current fork: `0.4.29` + OpenAlgo 0.1.27.
+Generated from git. Base: upstream `70f2c178` (OpenTrader 0.6.2); current fork: `13cd9238` (0.6.2), OpenAlgo plugin 0.1.30, Zerodha core plugin 0.9.1.
 Compare with `git diff upstream/main HEAD`.
 
 ## Summary
 
-- **48 files added** (fork-only, mostly OpenAlgo plugin + app-side plugin host)
-- **86 files modified** (a fork feature, or upstream code adopted with fork adaptations)
+- **163 files added** (fork-only, mostly OpenAlgo/NSE/Zerodha plugins, the app-side plugin host, the web build and the binding fallback)
+- **87 files modified** (an upstream feature adopted with fork adaptations, or a deliberate fork change)
 - **1 files deleted** (intentional — see below)
 
 ## Categories
@@ -14,293 +14,409 @@ Compare with `git diff upstream/main HEAD`.
 | Category | Meaning |
 |---|---|
 | **A — Fork-only additions** | Exist only in our fork; no upstream equivalent. |
-| **B — Upstream code adopted, fork-adapted** | Upstream feature present, but our version is newer or carries fork changes. |
-| **C — Intentional fork changes** | Deliberate divergence (sponsor removal, OpenAlgo branding, web build). |
+| **B — Upstream code adopted, fork-adapted** | Upstream file present, but our version carries fork changes (translations, provider plumbing, bindings). |
+| **C — Intentional fork changes** | Deliberate divergence (branding, web build, version/packaging, agent instructions). |
 | **D — Deletions** | Removed on purpose. |
 
-### A — Fork-only additions (47 files)
+### A — Fork-only additions (163 files)
 
 | File | Our commits touching it | Upstream origin (last commit) |
 |---|---|---|
-| `.github/FUNDING.yml` | — | 51fcf2f9 Remove the sponsorship: README, website, Sponsor button and About tab |
-| `.github/workflows/build-windows.yml` | — | fork-only / no upstream history |
-| `.github/workflows/deploy-web.yml` | — | fork-only / no upstream history |
-| `build-preview-web.bat` | — | fork-only / no upstream history |
-| `dev-preview-web.bat` | — | fork-only / no upstream history |
-| `dev-tauri.bat` | — | fork-only / no upstream history |
-| `docs/gateway-endpoints.md` | — | fork-only / no upstream history |
-| `docs/new-provider-requirements.md` | — | fork-only / no upstream history |
-| `docs/provider-switching-plan.md` | — | fork-only / no upstream history |
-| `issues/fixed_app-server-time-offset-api.md` | 513f6694 Server clock: the market's time from the gateway, not the computer's clock | fork-only / no upstream history |
-| `issues/fixed_confirm-before-deleting-script.md` | 403fbeed Deleting a script asks first and takes it off every chart; layouts, alerts and chats ask too | fork-only / no upstream history |
+| `.github/FUNDING.yml` | 675eaaf9 Funding status: monthly cost covered by donations (Settings > About, README) | de04c1b6 Remove the sponsorship: README, website, Sponsor button and About tab |
+| `.github/workflows/build-windows.yml` | 7cda4648 Workflows: bump the Pages and Windows-build actions off the deprecated Node 20 runtime (checkout/setup-node/upload-artifact v7, pages actions v5)<br>c2555d87 build-windows.yml: quote the drawingRef read exactly like release.yml<br>d164b082 build-windows.yml: use package.json drawingRef (v0.6.3) for drawing core checkout | fork-only / no upstream history |
+| `.github/workflows/deploy-web.yml` | 7cda4648 Workflows: bump the Pages and Windows-build actions off the deprecated Node 20 runtime (checkout/setup-node/upload-artifact v7, pages actions v5)<br>2dec0ce4 deploy-web: read the drawing-core pin from package.json config.drawingRef (release.yml no longer carries DRAWING_REF since the release-automation pick)<br>2bc5906e Cherry-pick origin/main CI lockfile + Node 24 (83f1595) + Pages workflow Node 24 | fork-only / no upstream history |
+| `FORK_OVERVIEW.md` | 6628113c Sync bindings, i18n and fixed drafts for issues #426, #428, #429, #432<br>f275cc0f Restore fork translations and mark issue #424 fixed upstream<br>11b8effd Sync bindings, i18n and fixed drafts for issues #422, #423 | fork-only / no upstream history |
+| `build-preview-web.bat` | e4fe4670 Web-only builds: fallback bindings when specta output absent<br>1bb12234 Single-view browser shell + tooling | fork-only / no upstream history |
+| `dev-preview-web.bat` | db917f8c Fix dev bat sibling check (src/tv renamed to src/core upstream)<br>ded74c9f Browser OpenAlgo source (NSE/BSE/NFO/MCX) + registries + dev port 5173<br>1bb12234 Single-view browser shell + tooling | fork-only / no upstream history |
+| `dev-tauri.bat` | 1bb12234 Single-view browser shell + tooling | fork-only / no upstream history |
+| `docs/gateway-endpoints.md` | 65a3cb67 Docs: gateway endpoint reference (params, shapes, samples) | fork-only / no upstream history |
+| `docs/new-provider-requirements.md` | 628d2ef8 All providers live in providers/ (one file each)<br>063829d1 One file per provider: fold engines + adapters into sources/<name>.ts<br>e47da177 Session follows provider caps (fixes empty RTH charts on IST feeds) | fork-only / no upstream history |
+| `docs/provider-switching-plan.md` | 932f8359 Add provider switching + credentials plan (pending approval) | fork-only / no upstream history |
+| `issues/fixed_app-server-time-offset-api.md` | 11b8effd Sync bindings, i18n and fixed drafts for issues #422, #423 | fork-only / no upstream history |
+| `issues/fixed_confirm-before-deleting-script.md` | 80d730d1 Sync i18n catalog and mark filed issues #410, #411, #413 fixed upstream | fork-only / no upstream history |
 | `issues/fixed_dom-ladder-broker-depth.md` | 1085fca3 OpenAlgo 0.1.27: send broker.depth snapshots on upstream's protocol | fork-only / no upstream history |
-| `issues/fixed_expose-chart-primitives-to-scripts.md` | d1edcde7 Scripts: the bars in view, the chart type, drawings pinned to the pane<br>7218e3e9 oakscriptjs 0.20.0, lightweight-charts-indicators 0.27.0 | fork-only / no upstream history |
-| `issues/fixed_indicator-settings-dropdown-after-moving-dialog.md` | d8bce6f3 Dialogs: drop-downs open under their button after the dialog is moved | fork-only / no upstream history |
-| `issues/fixed_indicator-table-overlaps-lower-pane.md` | c682c3d7 A script's table is cut at its pane's edges instead of covering the pane below | fork-only / no upstream history |
-| `issues/fixed_maximized-chart-resets-on-tab-switch.md` | a639bbcd Charts: each tab keeps its maximized chart across tab switches | fork-only / no upstream history |
+| `issues/fixed_expose-chart-primitives-to-scripts.md` | 80d730d1 Sync i18n catalog and mark filed issues #410, #411, #413 fixed upstream | fork-only / no upstream history |
+| `issues/fixed_indicator-settings-dropdown-after-moving-dialog.md` | 2ae716bc Restore fork translations and mark issues #416, #417 fixed upstream | fork-only / no upstream history |
+| `issues/fixed_indicator-table-overlaps-lower-pane.md` | 6628113c Sync bindings, i18n and fixed drafts for issues #426, #428, #429, #432 | fork-only / no upstream history |
+| `issues/fixed_maximized-chart-resets-on-tab-switch.md` | 1eca99eb Sync bindings and i18n; mark issues #419, #420, #421 fixed upstream | fork-only / no upstream history |
+| `issues/fixed_oakscriptjs-remaining-pine-v6-symbol-builtins.md` | 9fc1819d Release checksum note, Monthly Levels port and fixed issue draft | fork-only / no upstream history |
 | `issues/fixed_order-drag-modify-not-working.md` | 1085fca3 OpenAlgo 0.1.27: send broker.depth snapshots on upstream's protocol<br>84c88327 Rename fixed upstream issue drafts with fixed_ prefix | fork-only / no upstream history |
 | `issues/fixed_order-ticket-product-selection.md` | 84c88327 Rename fixed upstream issue drafts with fixed_ prefix | fork-only / no upstream history |
-| `issues/fixed_other-symbol-lower-timeframe-bars-never-extend.md` | 4c4516c4 Scripts: lower-timeframe bars follow the chart back on scroll-back | fork-only / no upstream history |
-| `issues/fixed_pass-symbol-metadata-to-scripts.md` | c70a9458 Scripts read every syminfo field and the symbol's dividends, splits and earnings | fork-only / no upstream history |
-| `issues/fixed_pine-style-input-widgets-for-scripts.md` | 5e110caa Script settings: timeframe drop-down, symbol search, text area, choice lists for numbers and enums | fork-only / no upstream history |
-| `issues/fixed_plugin-recent-symbols-stale.md` | 1049d332 Symbol search leaves out the recent symbols of a data plugin turned off, removed or replaced | fork-only / no upstream history |
-| `issues/fixed_plugin-seconds-bars-not-live.md` | 179426ac Plugins: seconds bars update live from the plugin's quotes, on charts and in scripts | fork-only / no upstream history |
-| `issues/fixed_plugin-seconds-holiday-window.md` | c9b5eb68 Seconds charts show the last session on weekends, Mondays and after holidays | fork-only / no upstream history |
+| `issues/fixed_other-symbol-lower-timeframe-bars-never-extend.md` | f275cc0f Restore fork translations and mark issue #424 fixed upstream | fork-only / no upstream history |
+| `issues/fixed_pass-symbol-metadata-to-scripts.md` | 7b48e980 Sync bindings and i18n; mark issue #414 fixed upstream | fork-only / no upstream history |
+| `issues/fixed_pine-style-input-widgets-for-scripts.md` | 2ae716bc Restore fork translations and mark issues #416, #417 fixed upstream | fork-only / no upstream history |
+| `issues/fixed_plugin-custom-data-series.md` | 2676815c Mark upstream-fixed issue drafts as fixed | fork-only / no upstream history |
+| `issues/fixed_plugin-history-exhausted-stops-scrollback.md` | 2676815c Mark upstream-fixed issue drafts as fixed | fork-only / no upstream history |
+| `issues/fixed_plugin-recent-symbols-stale.md` | 6628113c Sync bindings, i18n and fixed drafts for issues #426, #428, #429, #432 | fork-only / no upstream history |
+| `issues/fixed_plugin-reconnect-stale-ticker-info-cache.md` | 98d7eba8 Mark stale ticker info issue fixed upstream | fork-only / no upstream history |
+| `issues/fixed_plugin-reference-data-parity.md` | 2676815c Mark upstream-fixed issue drafts as fixed | fork-only / no upstream history |
+| `issues/fixed_plugin-search-category-tabs.md` | 2676815c Mark upstream-fixed issue drafts as fixed | fork-only / no upstream history |
+| `issues/fixed_plugin-seconds-bars-not-live.md` | 1eca99eb Sync bindings and i18n; mark issues #419, #420, #421 fixed upstream | fork-only / no upstream history |
+| `issues/fixed_plugin-seconds-holiday-window.md` | 6628113c Sync bindings, i18n and fixed drafts for issues #426, #428, #429, #432 | fork-only / no upstream history |
 | `issues/fixed_plugin-startup-data-not-loading.md` | 1085fca3 OpenAlgo 0.1.27: send broker.depth snapshots on upstream's protocol | fork-only / no upstream history |
-| `issues/fixed_plugin-watchlist-favorites-lost-on-restart.md` | 25774ac8 Plugin watchlists keep their favourite while the plugin waits for its login | fork-only / no upstream history |
-| `issues/fixed_script-editor-open-my-scripts-menu.md` | cff88899 Script editor: Open script… lists every saved script | fork-only / no upstream history |
+| `issues/fixed_plugin-watchlist-favorites-lost-on-restart.md` | 11b8effd Sync bindings, i18n and fixed drafts for issues #422, #423 | fork-only / no upstream history |
+| `issues/fixed_script-editor-open-my-scripts-menu.md` | 1eca99eb Sync bindings and i18n; mark issues #419, #420, #421 fixed upstream | fork-only / no upstream history |
 | `issues/fixed_script-session-corrections.md` | 84c88327 Rename fixed upstream issue drafts with fixed_ prefix | fork-only / no upstream history |
-| `issues/fixed_study-error-not-recalculated-on-symbol-change.md` | 1fcb3034 Studies ask for their other symbols again on another chart symbol, timeframe or inputs | fork-only / no upstream history |
+| `issues/fixed_study-error-not-recalculated-on-symbol-change.md` | 80d730d1 Sync i18n catalog and mark filed issues #410, #411, #413 fixed upstream | fork-only / no upstream history |
 | `issues/fixed_upstream-app-side-history.md` | 84c88327 Rename fixed upstream issue drafts with fixed_ prefix | fork-only / no upstream history |
 | `issues/fixed_upstream-broker-plugin-host-gaps.md` | 84c88327 Rename fixed upstream issue drafts with fixed_ prefix | fork-only / no upstream history |
 | `issues/fixed_upstream-openalgo-plugin-changes.md` | 84c88327 Rename fixed upstream issue drafts with fixed_ prefix | fork-only / no upstream history |
 | `issues/fixed_upstream-plugin-multi-exchange.md` | 84c88327 Rename fixed upstream issue drafts with fixed_ prefix | fork-only / no upstream history |
-| `issues/fixed_volume-footprint-finest-subbar-data.md` | ce527802 Volume footprint: built from the finest intrabar data the symbol has | fork-only / no upstream history |
-| `issues/openalgo-plugin-changes-0.1.1-0.1.8.md` | — | fork-only / no upstream history |
-| `plugins/openalgo/.gitignore` | — | fork-only / no upstream history |
-| `plugins/openalgo/README.md` | 1085fca3 OpenAlgo 0.1.27: send broker.depth snapshots on upstream's protocol<br>643ba2b7 Show the broker's five-level book in the DOM ladder<br>c348c6f2 OpenAlgo 0.1.25: subscribe to the five-level depth stream (real bid / ask) | fork-only / no upstream history |
-| `plugins/openalgo/build.py` | — | fork-only / no upstream history |
-| `plugins/openalgo/opentrader-plugin.dev.json` | — | fork-only / no upstream history |
-| `plugins/openalgo/opentrader-plugin.json` | 1085fca3 OpenAlgo 0.1.27: send broker.depth snapshots on upstream's protocol<br>643ba2b7 Show the broker's five-level book in the DOM ladder<br>c348c6f2 OpenAlgo 0.1.25: subscribe to the five-level depth stream (real bid / ask) | fork-only / no upstream history |
-| `plugins/openalgo/plugin.py` | 1085fca3 OpenAlgo 0.1.27: send broker.depth snapshots on upstream's protocol<br>f258635b Adapt OpenAlgo plugin to upstream's broker.depth protocol<br>643ba2b7 Show the broker's five-level book in the DOM ladder | fork-only / no upstream history |
-| `plugins/openalgo/tests/fake_openalgo.py` | c348c6f2 OpenAlgo 0.1.25: subscribe to the five-level depth stream (real bid / ask)<br>d70f420c OpenAlgo 0.1.19: day charts come from the D endpoint, and history waits out a cold call<br>96fbbef1 OpenAlgo 0.1.18: a bodyless GET declares no body type, a tick pushes at once, a rate limit is retried | fork-only / no upstream history |
-| `plugins/openalgo/tests/harness.py` | 96fbbef1 OpenAlgo 0.1.18: a bodyless GET declares no body type, a tick pushes at once, a rate limit is retried | fork-only / no upstream history |
+| `issues/fixed_volume-footprint-finest-subbar-data.md` | 6628113c Sync bindings, i18n and fixed drafts for issues #426, #428, #429, #432 | fork-only / no upstream history |
+| `issues/fixed_watchlist-switch-affects-all-tabs.md` | 2676815c Mark upstream-fixed issue drafts as fixed | fork-only / no upstream history |
+| `issues/openalgo-plugin-changes-0.1.1-0.1.8.md` | fc019df5 Issue drafts: the ticket's product selector, and the plugin's 0.1.1-0.1.8 changes with what to raise upstream | fork-only / no upstream history |
+| `issues/plugin-intraday-bars-empty-when-session-resolved-before-plugin-connect.md` | 28198ac3 Same-day caches, Holdings watchlist and quote-safe enctoken 0.6.5 | fork-only / no upstream history |
+| `issues/plugin-scripts-in-indicators.md` | 94438fef Fill full daily history for aggregated timeframes, fix dividend amounts, record plugin-scripts issue | fork-only / no upstream history |
+| `issues/plugin-symbol-info-changed-notification.md` | b475c3cd Add confirmation rule and upstream issue records for plugin notifications<br>82513d17 Record upstream issue #400 for plugin-driven symbolInfo invalidation<br>de0e9b90 Refine issue draft: plugin-driven symbolInfo invalidation, not a TTL change | fork-only / no upstream history |
+| `issues/plugin-toast-notification.md` | b475c3cd Add confirmation rule and upstream issue records for plugin notifications | fork-only / no upstream history |
+| `plugin-indicators/EMA_Cross_Strategy.js` | 57015e08 Add a sample EMA-cross strategy as a plugin script with kind detection | fork-only / no upstream history |
+| `plugin-indicators/EMA_Trend.js` | 751185a2 Plugin API 8: toasts, remote script manifest, bundled indicators and staged startup notices | fork-only / no upstream history |
+| `plugin-indicators/MA_Cloud.js` | 751185a2 Plugin API 8: toasts, remote script manifest, bundled indicators and staged startup notices | fork-only / no upstream history |
+| `plugin-indicators/Monthly_Levels.js` | b108d7e5 Generalize core over broker wire ids, add NSE 52-week-high and session bands<br>751185a2 Plugin API 8: toasts, remote script manifest, bundled indicators and staged startup notices | fork-only / no upstream history |
+| `plugin-indicators/README.md` | b0db82da Fetch scripts and watchlists from one remote folder, with change toasts<br>57015e08 Add a sample EMA-cross strategy as a plugin script with kind detection<br>751185a2 Plugin API 8: toasts, remote script manifest, bundled indicators and staged startup notices | fork-only / no upstream history |
+| `plugin-indicators/Volume_Surge.js` | 751185a2 Plugin API 8: toasts, remote script manifest, bundled indicators and staged startup notices | fork-only / no upstream history |
+| `plugin-indicators/generate.py` | 751185a2 Plugin API 8: toasts, remote script manifest, bundled indicators and staged startup notices | fork-only / no upstream history |
+| `plugin-indicators/scripts.json` | b108d7e5 Generalize core over broker wire ids, add NSE 52-week-high and session bands<br>4ebfe610 Sample CUSTOMONE series with five values in one request, 0.6.6<br>57015e08 Add a sample EMA-cross strategy as a plugin script with kind detection | fork-only / no upstream history |
+| `plugin-indicators/watchlists.json` | b0db82da Fetch scripts and watchlists from one remote folder, with change toasts | fork-only / no upstream history |
+| `plugins/fyers/.gitignore` | 9b816a54 Add FYERS plugin 0.2.1: data, trading, browser login and live socket | fork-only / no upstream history |
+| `plugins/fyers/README.md` | 9b816a54 Add FYERS plugin 0.2.1: data, trading, browser login and live socket | fork-only / no upstream history |
+| `plugins/fyers/build.py` | 9b816a54 Add FYERS plugin 0.2.1: data, trading, browser login and live socket | fork-only / no upstream history |
+| `plugins/fyers/fyers_ws.py` | 9b816a54 Add FYERS plugin 0.2.1: data, trading, browser login and live socket | fork-only / no upstream history |
+| `plugins/fyers/opentrader-plugin.dev.json` | 9b816a54 Add FYERS plugin 0.2.1: data, trading, browser login and live socket | fork-only / no upstream history |
+| `plugins/fyers/opentrader-plugin.json` | 9b816a54 Add FYERS plugin 0.2.1: data, trading, browser login and live socket | fork-only / no upstream history |
+| `plugins/fyers/plugin.py` | 9b816a54 Add FYERS plugin 0.2.1: data, trading, browser login and live socket | fork-only / no upstream history |
+| `plugins/fyers/tests/fake_fyers.py` | 9b816a54 Add FYERS plugin 0.2.1: data, trading, browser login and live socket | fork-only / no upstream history |
+| `plugins/fyers/tests/harness.py` | 32ab51b1 Plugin test suites: clean up throwaway cache folders on exit<br>9b816a54 Add FYERS plugin 0.2.1: data, trading, browser login and live socket | fork-only / no upstream history |
+| `plugins/fyers/tests/run_all.py` | 9b816a54 Add FYERS plugin 0.2.1: data, trading, browser login and live socket | fork-only / no upstream history |
+| `plugins/fyers/tests/test_plugin.py` | 9b816a54 Add FYERS plugin 0.2.1: data, trading, browser login and live socket | fork-only / no upstream history |
+| `plugins/fyers/tests/test_ws.py` | 9b816a54 Add FYERS plugin 0.2.1: data, trading, browser login and live socket | fork-only / no upstream history |
+| `plugins/nse_api/.gitignore` | ae023480 Add NSE official charting API data plugin | fork-only / no upstream history |
+| `plugins/nse_api/README.md` | ae023480 Add NSE official charting API data plugin | fork-only / no upstream history |
+| `plugins/nse_api/build.py` | ae023480 Add NSE official charting API data plugin | fork-only / no upstream history |
+| `plugins/nse_api/companymeta.py` | ae023480 Add NSE official charting API data plugin | fork-only / no upstream history |
+| `plugins/nse_api/httpcommon.py` | ae023480 Add NSE official charting API data plugin | fork-only / no upstream history |
+| `plugins/nse_api/nse.py` | ae023480 Add NSE official charting API data plugin | fork-only / no upstream history |
+| `plugins/nse_api/nse_api.py` | ae023480 Add NSE official charting API data plugin | fork-only / no upstream history |
+| `plugins/nse_api/opentrader-plugin.dev.json` | ae023480 Add NSE official charting API data plugin | fork-only / no upstream history |
+| `plugins/nse_api/opentrader-plugin.json` | ae023480 Add NSE official charting API data plugin | fork-only / no upstream history |
+| `plugins/nse_api/plugin.py` | ae023480 Add NSE official charting API data plugin | fork-only / no upstream history |
+| `plugins/nse_api/scripts/EMA_Cross_Strategy.js` | ae023480 Add NSE official charting API data plugin | fork-only / no upstream history |
+| `plugins/nse_api/scripts/MA_Cloud.js` | ae023480 Add NSE official charting API data plugin | fork-only / no upstream history |
+| `plugins/nse_api/scripts/Monthly_Levels.js` | ae023480 Add NSE official charting API data plugin | fork-only / no upstream history |
+| `plugins/nse_api/tests/fake_api.py` | ae023480 Add NSE official charting API data plugin | fork-only / no upstream history |
+| `plugins/nse_api/tests/harness.py` | ae023480 Add NSE official charting API data plugin | fork-only / no upstream history |
+| `plugins/nse_api/tests/run_all.py` | ae023480 Add NSE official charting API data plugin | fork-only / no upstream history |
+| `plugins/nse_api/tests/test_end_to_end.py` | ae023480 Add NSE official charting API data plugin | fork-only / no upstream history |
+| `plugins/openalgo/.gitignore` | 47004121 OpenAlgo plugin: ignore the PyInstaller work folder<br>6f1d295b OpenAlgo plugin: data + trading over Plugin API 2, and search parity with the built-in provider | fork-only / no upstream history |
+| `plugins/openalgo/README.md` | 627f06f0 OpenAlgo: API 12 clock, continuous futures, toasts and clean bars 0.1.30<br>478bfe69 OpenAlgo README: document plugin-side browser login option and data-folder cache path<br>bc237752 OpenAlgo 0.1.28: Plugin API 3 password setting and per-plugin data folder | fork-only / no upstream history |
+| `plugins/openalgo/build.py` | 6f1d295b OpenAlgo plugin: data + trading over Plugin API 2, and search parity with the built-in provider | fork-only / no upstream history |
+| `plugins/openalgo/opentrader-plugin.dev.json` | 627f06f0 OpenAlgo: API 12 clock, continuous futures, toasts and clean bars 0.1.30<br>6f1d295b OpenAlgo plugin: data + trading over Plugin API 2, and search parity with the built-in provider | fork-only / no upstream history |
+| `plugins/openalgo/opentrader-plugin.json` | 627f06f0 OpenAlgo: API 12 clock, continuous futures, toasts and clean bars 0.1.30<br>bc237752 OpenAlgo 0.1.28: Plugin API 3 password setting and per-plugin data folder<br>1085fca3 OpenAlgo 0.1.27: send broker.depth snapshots on upstream's protocol | fork-only / no upstream history |
+| `plugins/openalgo/plugin.py` | 627f06f0 OpenAlgo: API 12 clock, continuous futures, toasts and clean bars 0.1.30<br>bc237752 OpenAlgo 0.1.28: Plugin API 3 password setting and per-plugin data folder<br>1085fca3 OpenAlgo 0.1.27: send broker.depth snapshots on upstream's protocol | fork-only / no upstream history |
+| `plugins/openalgo/tests/fake_openalgo.py` | 627f06f0 OpenAlgo: API 12 clock, continuous futures, toasts and clean bars 0.1.30<br>c348c6f2 OpenAlgo 0.1.25: subscribe to the five-level depth stream (real bid / ask)<br>d70f420c OpenAlgo 0.1.19: day charts come from the D endpoint, and history waits out a cold call | fork-only / no upstream history |
+| `plugins/openalgo/tests/harness.py` | 32ab51b1 Plugin test suites: clean up throwaway cache folders on exit<br>96fbbef1 OpenAlgo 0.1.18: a bodyless GET declares no body type, a tick pushes at once, a rate limit is retried | fork-only / no upstream history |
 | `plugins/openalgo/tests/run_all.py` | 96fbbef1 OpenAlgo 0.1.18: a bodyless GET declares no body type, a tick pushes at once, a rate limit is retried | fork-only / no upstream history |
-| `plugins/openalgo/tests/test_bars.py` | d70f420c OpenAlgo 0.1.19: day charts come from the D endpoint, and history waits out a cold call<br>96fbbef1 OpenAlgo 0.1.18: a bodyless GET declares no body type, a tick pushes at once, a rate limit is retried | fork-only / no upstream history |
+| `plugins/openalgo/tests/test_bars.py` | 627f06f0 OpenAlgo: API 12 clock, continuous futures, toasts and clean bars 0.1.30<br>d70f420c OpenAlgo 0.1.19: day charts come from the D endpoint, and history waits out a cold call<br>96fbbef1 OpenAlgo 0.1.18: a bodyless GET declares no body type, a tick pushes at once, a rate limit is retried | fork-only / no upstream history |
 | `plugins/openalgo/tests/test_broker_state.py` | f258635b Adapt OpenAlgo plugin to upstream's broker.depth protocol<br>643ba2b7 Show the broker's five-level book in the DOM ladder<br>c348c6f2 OpenAlgo 0.1.25: subscribe to the five-level depth stream (real bid / ask) | fork-only / no upstream history |
-| `plugins/openalgo/tests/test_http.py` | 96fbbef1 OpenAlgo 0.1.18: a bodyless GET declares no body type, a tick pushes at once, a rate limit is retried | fork-only / no upstream history |
+| `plugins/openalgo/tests/test_continuous.py` | 627f06f0 OpenAlgo: API 12 clock, continuous futures, toasts and clean bars 0.1.30 | fork-only / no upstream history |
+| `plugins/openalgo/tests/test_http.py` | 627f06f0 OpenAlgo: API 12 clock, continuous futures, toasts and clean bars 0.1.30<br>96fbbef1 OpenAlgo 0.1.18: a bodyless GET declares no body type, a tick pushes at once, a rate limit is retried | fork-only / no upstream history |
 | `plugins/openalgo/tests/test_lot.py` | b99ab708 OpenAlgo 0.1.22: drop the unsupported `validity` field from place/modify order<br>96fbbef1 OpenAlgo 0.1.18: a bodyless GET declares no body type, a tick pushes at once, a rate limit is retried | fork-only / no upstream history |
-| `plugins/openalgo/tests/test_realtime.py` | c348c6f2 OpenAlgo 0.1.25: subscribe to the five-level depth stream (real bid / ask)<br>96fbbef1 OpenAlgo 0.1.18: a bodyless GET declares no body type, a tick pushes at once, a rate limit is retried | fork-only / no upstream history |
-| `src-tauri/crates/core/src/data/provider/openalgo.rs` | — | fork-only / no upstream history |
-| `src-tauri/crates/core/src/funding.rs` | — | 51fcf2f9 Remove the sponsorship: README, website, Sponsor button and About tab |
-| `src-tauri/src/commands/funding.rs` | — | 51fcf2f9 Remove the sponsorship: README, website, Sponsor button and About tab |
-| `src/bindings-fallback.ts` | fd7a040e Tick charts for data plugins with ticks; OakScript Logs panel start date and heavy script warning<br>f258635b Adapt OpenAlgo plugin to upstream's broker.depth protocol<br>643ba2b7 Show the broker's five-level book in the DOM ladder | fork-only / no upstream history |
-| `src/data/__tests__/plugin-search-rows.test.ts` | — | fork-only / no upstream history |
-| `src/data/broker-credentials.ts` | — | fork-only / no upstream history |
-| `src/data/drawing-images-web.ts` | — | fork-only / no upstream history |
-| `src/data/funding.ts` | — | 51fcf2f9 Remove the sponsorship: README, website, Sponsor button and About tab |
-| `src/data/providers/__tests__/openalgo.test.ts` | — | fork-only / no upstream history |
-| `src/data/providers/openalgo.ts` | — | fork-only / no upstream history |
-| `src/data/sources/index.ts` | — | fork-only / no upstream history |
-| `src/data/sources/tauri.ts` | — | fork-only / no upstream history |
-| `src/data/sources/types.ts` | — | fork-only / no upstream history |
-| `src/window/header/app-settings/DataTab.tsx` | — | fork-only / no upstream history |
+| `plugins/openalgo/tests/test_realtime.py` | 627f06f0 OpenAlgo: API 12 clock, continuous futures, toasts and clean bars 0.1.30<br>c348c6f2 OpenAlgo 0.1.25: subscribe to the five-level depth stream (real bid / ask)<br>96fbbef1 OpenAlgo 0.1.18: a bodyless GET declares no body type, a tick pushes at once, a rate limit is retried | fork-only / no upstream history |
+| `plugins/unified-broker-plugin-design.md` | 919f6270 Add modular Zerodha enctoken core plugin 0.7.8 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/.gitignore` | eaed6ac0 Add Zerodha enctoken plugin with datafeed, broker and regression suites | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/FEATURE_NOTES.md` | 4e9aed62 Use the same 30-year listing-bounded history depth for minute and day bars<br>cac230e8 Extend minute history depth to 10 years and document the history chain<br>fdf2c21d Load history lazily one Kite chunk per request, with listing-based depth | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/NEXT_UPDATE.md` | f24520ae Serve the forming bar from the live tick cache instead of a Kite history call<br>2c2eb493 Note the OI history-window cache optimisation for the next update | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/README.md` | 22b75616 Zerodha: company details from one metadata file at startup 0.7.8<br>746fabca Retry network failures and recover the master after outages 0.7.5<br>a8fafcc7 Plugin API 12 server clock and quote bid ask 0.7.4 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/build.py` | 751185a2 Plugin API 8: toasts, remote script manifest, bundled indicators and staged startup notices<br>eaed6ac0 Add Zerodha enctoken plugin with datafeed, broker and regression suites | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/nse.py` | e5fbf465 Daily price-band and GSM watchlists from NSE security list 0.6.9<br>95e2f177 NSE reports on one .in session with dynamic watchlists 0.6.8 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/opentrader-plugin.dev.json` | 22b75616 Zerodha: company details from one metadata file at startup 0.7.8<br>746fabca Retry network failures and recover the master after outages 0.7.5<br>a8fafcc7 Plugin API 12 server clock and quote bid ask 0.7.4 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/opentrader-plugin.json` | 22b75616 Zerodha: company details from one metadata file at startup 0.7.8<br>746fabca Retry network failures and recover the master after outages 0.7.5<br>a8fafcc7 Plugin API 12 server clock and quote bid ask 0.7.4 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/plugin.py` | 22b75616 Zerodha: company details from one metadata file at startup 0.7.8<br>746fabca Retry network failures and recover the master after outages 0.7.5<br>a8fafcc7 Plugin API 12 server clock and quote bid ask 0.7.4 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/scripts/CustomOne_5Values.js` | 4ebfe610 Sample CUSTOMONE series with five values in one request, 0.6.6 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/scripts/EMA_Cross_Strategy.js` | 57015e08 Add a sample EMA-cross strategy as a plugin script with kind detection | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/scripts/MA_Cloud.js` | 751185a2 Plugin API 8: toasts, remote script manifest, bundled indicators and staged startup notices | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/scripts/Monthly_Levels.js` | 9fc1819d Release checksum note, Monthly Levels port and fixed issue draft<br>751185a2 Plugin API 8: toasts, remote script manifest, bundled indicators and staged startup notices | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/tests/fake_kite.py` | 22b75616 Zerodha: company details from one metadata file at startup 0.7.8<br>a8fafcc7 Plugin API 12 server clock and quote bid ask 0.7.4<br>646e79af Continuous futures, shared quotes and API 10 symbol fields 0.7.0 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/tests/harness.py` | 32ab51b1 Plugin test suites: clean up throwaway cache folders on exit<br>eaed6ac0 Add Zerodha enctoken plugin with datafeed, broker and regression suites | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/tests/run_all.py` | eaed6ac0 Add Zerodha enctoken plugin with datafeed, broker and regression suites | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/tests/test_bars.py` | a8fafcc7 Plugin API 12 server clock and quote bid ask 0.7.4<br>94438fef Fill full daily history for aggregated timeframes, fix dividend amounts, record plugin-scripts issue<br>d929a0cb Serve verified Kite intervals directly, add events/notice notifications and harden startup | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/tests/test_broker.py` | d929a0cb Serve verified Kite intervals directly, add events/notice notifications and harden startup<br>93860fe9 Keep T1 holdings with zero settled quantity and log the raw holding row once<br>b3333adb Fix holdings response shape, skip derivative events, add ISIN/face value/series fields | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/tests/test_master.py` | 32ab51b1 Plugin test suites: clean up throwaway cache folders on exit<br>22b75616 Zerodha: company details from one metadata file at startup 0.7.8<br>746fabca Retry network failures and recover the master after outages 0.7.5 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/tests/test_nse.py` | e5fbf465 Daily price-band and GSM watchlists from NSE security list 0.6.9<br>95e2f177 NSE reports on one .in session with dynamic watchlists 0.6.8 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken/tests/test_websocket.py` | a8fafcc7 Plugin API 12 server clock and quote bid ask 0.7.4<br>1a9740e5 NFO session to 15:40 and refresh symbols after enctoken prompt 0.7.1<br>646e79af Continuous futures, shared quotes and API 10 symbol fields 0.7.0 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/.gitignore` | 919f6270 Add modular Zerodha enctoken core plugin 0.7.8 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/ARCHITECTURE.md` | 92a8cec2 Clean up zerodhaenctoken_core docs and dead code<br>512f3b02 Put broker identity and watchlists in the broker module<br>919f6270 Add modular Zerodha enctoken core plugin 0.7.8 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/FEATURE_NOTES.md` | 919f6270 Add modular Zerodha enctoken core plugin 0.7.8 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/NEXT_UPDATE.md` | 92a8cec2 Clean up zerodhaenctoken_core docs and dead code<br>512f3b02 Put broker identity and watchlists in the broker module<br>919f6270 Add modular Zerodha enctoken core plugin 0.7.8 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/README.md` | 86c8e669 Add authtoken as alternative broker credential<br>013585f9 Combine NSE event feeds, group multi-purpose symbols<br>92a8cec2 Clean up zerodhaenctoken_core docs and dead code | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/bse.py` | 1160d522 Fix token refresh subscriptions and disjoint BSE 52W sections<br>d4702ade Add BSE watchlists to Zerodha core plugin | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/build.py` | 919f6270 Add modular Zerodha enctoken core plugin 0.7.8 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/companymeta.py` | 919f6270 Add modular Zerodha enctoken core plugin 0.7.8 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/httpcommon.py` | a1190829 Share BROWSER_UA from a neutral module | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/kiteenctoken.py` | 1160d522 Fix token refresh subscriptions and disjoint BSE 52W sections<br>86c8e669 Add authtoken as alternative broker credential<br>92a8cec2 Clean up zerodhaenctoken_core docs and dead code | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/nse.py` | 013585f9 Combine NSE event feeds, group multi-purpose symbols<br>b108d7e5 Generalize core over broker wire ids, add NSE 52-week-high and session bands<br>512f3b02 Put broker identity and watchlists in the broker module | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/opentrader-plugin.dev.json` | 885bfb0b Quiet indicator/watchlist sends; remote poll only with a URL<br>1160d522 Fix token refresh subscriptions and disjoint BSE 52W sections<br>d4702ade Add BSE watchlists to Zerodha core plugin | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/opentrader-plugin.json` | 885bfb0b Quiet indicator/watchlist sends; remote poll only with a URL<br>1160d522 Fix token refresh subscriptions and disjoint BSE 52W sections<br>d4702ade Add BSE watchlists to Zerodha core plugin | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/plugin.py` | 885bfb0b Quiet indicator/watchlist sends; remote poll only with a URL<br>1160d522 Fix token refresh subscriptions and disjoint BSE 52W sections<br>d4702ade Add BSE watchlists to Zerodha core plugin | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/scripts/EMA_Cross_Strategy.js` | 919f6270 Add modular Zerodha enctoken core plugin 0.7.8 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/scripts/MA_Cloud.js` | 919f6270 Add modular Zerodha enctoken core plugin 0.7.8 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/scripts/Monthly_Levels.js` | c97a2d35 Add expiry-bar colour option to Monthly Levels and drop CustomOne sample script<br>919f6270 Add modular Zerodha enctoken core plugin 0.7.8 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/tests/fake_kite.py` | 919f6270 Add modular Zerodha enctoken core plugin 0.7.8 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/tests/harness.py` | 013585f9 Combine NSE event feeds, group multi-purpose symbols<br>32ab51b1 Plugin test suites: clean up throwaway cache folders on exit<br>b108d7e5 Generalize core over broker wire ids, add NSE 52-week-high and session bands | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/tests/run_all.py` | 919f6270 Add modular Zerodha enctoken core plugin 0.7.8 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/tests/test_bars.py` | b108d7e5 Generalize core over broker wire ids, add NSE 52-week-high and session bands<br>512f3b02 Put broker identity and watchlists in the broker module<br>796fa146 Export one Broker base, move futures rules out of core | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/tests/test_broker.py` | 919f6270 Add modular Zerodha enctoken core plugin 0.7.8 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/tests/test_bse.py` | 1160d522 Fix token refresh subscriptions and disjoint BSE 52W sections<br>d4702ade Add BSE watchlists to Zerodha core plugin | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/tests/test_master.py` | 32ab51b1 Plugin test suites: clean up throwaway cache folders on exit<br>b108d7e5 Generalize core over broker wire ids, add NSE 52-week-high and session bands<br>512f3b02 Put broker identity and watchlists in the broker module | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/tests/test_nse.py` | 013585f9 Combine NSE event feeds, group multi-purpose symbols<br>b108d7e5 Generalize core over broker wire ids, add NSE 52-week-high and session bands<br>919f6270 Add modular Zerodha enctoken core plugin 0.7.8 | fork-only / no upstream history |
+| `plugins/zerodhaenctoken_core/tests/test_websocket.py` | 885bfb0b Quiet indicator/watchlist sends; remote poll only with a URL<br>1160d522 Fix token refresh subscriptions and disjoint BSE 52W sections<br>86c8e669 Add authtoken as alternative broker credential | fork-only / no upstream history |
+| `src-tauri/crates/core/src/data/provider/openalgo.rs` | 33a17886 ﻿Fix TradeTick initializer missing day_high/day_low in openalgo provider<br>9f3be6d1 A symbol's point value from data plugins: futures counted in contracts<br>7144b146 Revert "OpenAlgo provider (Rust): mirror the plugin's daily synthesis — when the D endpoint answers only its last day (verified live on this deployment), build the daily bars from the intraday bars it serves fully (hourly, else the finest minute), capped to a year; keep the real day bar if synthesis fails. Also load /intervals at fetch start so the 1h token is available." | fork-only / no upstream history |
+| `src-tauri/crates/core/src/funding.rs` | 3c221718 Sync upstream v0.4.20..7db4d6fa: UI kit split into shared dialogs / form controls, chart view core objects and undo-step stores, alerts evaluated by the backend engine on shared vectors, Rust backend shared command bodies (clippy clean), scripts session-aware resampling, i18n static-text tests. Fork ports: the web Data tab rebuilt in app-settings/, watchlist seeds from the active source, the hand-written datafeed wrappers trimmed, the zh dictionaries gained the DataTab texts.<br>cfbdc978 Rust: shared core crate and a web server (upstream cherry-pick 915c1b0) | de04c1b6 Remove the sponsorship: README, website, Sponsor button and About tab |
+| `src-tauri/src/commands/funding.rs` | 3c221718 Sync upstream v0.4.20..7db4d6fa: UI kit split into shared dialogs / form controls, chart view core objects and undo-step stores, alerts evaluated by the backend engine on shared vectors, Rust backend shared command bodies (clippy clean), scripts session-aware resampling, i18n static-text tests. Fork ports: the web Data tab rebuilt in app-settings/, watchlist seeds from the active source, the hand-written datafeed wrappers trimmed, the zh dictionaries gained the DataTab texts.<br>cfbdc978 Rust: shared core crate and a web server (upstream cherry-pick 915c1b0)<br>c19e5ccb Cherry-pick origin/main gateway market API v2 (e97db81) | de04c1b6 Remove the sponsorship: README, website, Sponsor button and About tab |
+| `src/bindings-fallback.ts` | 327ce30e Bindings: themes commands/types, level 1 commands, quote exchanges (fork fallback)<br>54add819 Bindings for PluginTrade fields and refreshed i18n catalog<br>6628113c Sync bindings, i18n and fixed drafts for issues #426, #428, #429, #432 | fork-only / no upstream history |
+| `src/data/__tests__/plugin-search-rows.test.ts` | 6f1d295b OpenAlgo plugin: data + trading over Plugin API 2, and search parity with the built-in provider | fork-only / no upstream history |
+| `src/data/broker-credentials.ts` | e8a3081b OpenAlgo cloud-KV: provider creds read from raw device localStorage mirror first (device-local, never synced); fixes boot falling back to .env base/key when ot:broker:* is excluded from the cloud record<br>3ff60742 Settings Data tab: runtime broker credentials (web shells) | fork-only / no upstream history |
+| `src/data/drawing-images-web.ts` | 6fb341c0 Browser drawing images + snapshot open (no backend) | fork-only / no upstream history |
+| `src/data/funding.ts` | 9b732e16 Merge main (screener, funding/about, chart fixes) into sample-web-clean<br>675eaaf9 Funding status: monthly cost covered by donations (Settings > About, README) | de04c1b6 Remove the sponsorship: README, website, Sponsor button and About tab |
+| `src/data/providers/__tests__/openalgo.test.ts` | 20582693 Index venues win over the instrumenttype: /symbol files NSE_INDEX:NIFTY as EQ, so the Type row read Stock (the logo skips index venues too)<br>801cc3dd Symbol info: a Type row for futures, options and indices (the broker's instrumenttype mapped onto the app's types, like search's filter; index venues back up an unknown type) | fork-only / no upstream history |
+| `src/data/providers/openalgo.ts` | 6f1d295b OpenAlgo plugin: data + trading over Plugin API 2, and search parity with the built-in provider<br>20582693 Index venues win over the instrumenttype: /symbol files NSE_INDEX:NIFTY as EQ, so the Type row read Stock (the logo skips index venues too)<br>801cc3dd Symbol info: a Type row for futures, options and indices (the broker's instrumenttype mapped onto the app's types, like search's filter; index venues back up an unknown type) | fork-only / no upstream history |
+| `src/data/providers/sample.ts` | 838e805f Sync upstream e16ec73..02129eb0: French as a complete language (dictionary, glossary, number/date/price formats), the right-to-left pseudo-language and mirroring helpers, plurals and senses checked per language, the catalog as the single completeness gate (static-text test folded into it). Fork ports: the DataTab and sample-provider texts entered the catalog (i18n:extract) and the zh-Hans / zh-Hant / fr dictionaries, the synthetic headline is built through translateWith instead of a joined string.<br>ae33c838 Fresh install: one default chart, no favorite tools (upstream cherry-pick 79a7788)<br>4683cbc6 securityType in sample/openalgo TickerInfo + compared Move/Pin (e7ec3bc) | fork-only / no upstream history |
+| `src/data/sources/index.ts` | 628d2ef8 All providers live in providers/ (one file each)<br>063829d1 One file per provider: fold engines + adapters into sources/<name>.ts<br>ded74c9f Browser OpenAlgo source (NSE/BSE/NFO/MCX) + registries + dev port 5173 | fork-only / no upstream history |
+| `src/data/sources/tauri.ts` | d14104a4 Revert the intraday floor to 30 days; cap lookbacks like the web source<br>9a70f1ea Fix desktop charts: unwrap the History envelope in tauriSource<br>ae33c838 Fresh install: one default chart, no favorite tools (upstream cherry-pick 79a7788) | fork-only / no upstream history |
+| `src/data/sources/types.ts` | ae33c838 Fresh install: one default chart, no favorite tools (upstream cherry-pick 79a7788)<br>70feb8c6 Sample funding status direct from public gateway (About works in browser)<br>dab071c9 Neutralize venue examples in our comments (no provider names outside provider files) | fork-only / no upstream history |
+| `src/window/header/app-settings/DataTab.tsx` | 3c221718 Sync upstream v0.4.20..7db4d6fa: UI kit split into shared dialogs / form controls, chart view core objects and undo-step stores, alerts evaluated by the backend engine on shared vectors, Rust backend shared command bodies (clippy clean), scripts session-aware resampling, i18n static-text tests. Fork ports: the web Data tab rebuilt in app-settings/, watchlist seeds from the active source, the hand-written datafeed wrappers trimmed, the zh dictionaries gained the DataTab texts. | fork-only / no upstream history |
 
-### B — Upstream code adopted / fork-adapted (79 files)
-
-| File | Our commits touching it | Upstream origin (last commit) |
-|---|---|---|
-| `docs/backtesting.html` | — | ef50164a Embeds: ticker tape, mini chart, quote, market movers, page colours, co |
-| `docs/bar-replay.html` | — | ef50164a Embeds: ticker tape, mini chart, quote, market movers, page colours, co |
-| `docs/download.html` | — | ef50164a Embeds: ticker tape, mini chart, quote, market movers, page colours, co |
-| `docs/drawing-tools.html` | — | ef50164a Embeds: ticker tape, mini chart, quote, market movers, page colours, co |
-| `docs/index.html` | — | ef50164a Embeds: ticker tape, mini chart, quote, market movers, page colours, co |
-| `docs/scripting.html` | — | ef50164a Embeds: ticker tape, mini chart, quote, market movers, page colours, co |
-| `docs/site.css` | — | 616f5b0f Embeds: markers, highlighted periods, from/to span and multi-chart layo |
-| `docs/stock-screener.html` | — | ef50164a Embeds: ticker tape, mini chart, quote, market movers, page colours, co |
-| `docs/technical-indicators.html` | — | ef50164a Embeds: ticker tape, mini chart, quote, market movers, page colours, co |
-| `index.html` | — | aef8a994 Embeds open with no startup splash (#338) |
-| `plugins/PROTOCOL.md` | 9a6b64a7 Bar Replay on tick charts: the ticks after the replay time revealed one at a time<br>fd7a040e Tick charts for data plugins with ticks; OakScript Logs panel start date and heavy script warning<br>451d8a07 DOM: the broker's order book in the bid / ask size cells, their meters and the totals | 4a374ae1 Bar Replay on tick charts: the ticks after the replay time revealed one |
-| `plugins/ibkr/src/ib.rs` | 451d8a07 DOM: the broker's order book in the bid / ask size cells, their meters and the totals | a8a78a4b DOM: the broker's order book in the bid / ask size cells, their meters  |
-| `src-tauri/crates/core/src/commands.rs` | — | 4aa6178f Economy search: series of 217 economies, country filter and panel from  |
-| `src-tauri/crates/core/src/data/market_rest/mod.rs` | — | 3b9fe8ee Assistant tool get_revenue_breakdown: revenue by segment, product line, |
-| `src-tauri/crates/core/src/data/market_rest/reference.rs` | — | a81a160b Rust backend: clippy clean outside the alert engine |
-| `src-tauri/crates/core/src/data/provider/gateway.rs` | — | 190b33a2 Watchlist upload reads files as the reference app; values that cannot b |
-| `src-tauri/crates/core/src/data/provider/mod.rs` | — | 3b9fe8ee Assistant tool get_revenue_breakdown: revenue by segment, product line, |
-| `src-tauri/crates/core/src/history/mod.rs` | — | dc781357 Rust backend: shared command bodies, one core error type, bounded memos |
-| `src-tauri/crates/core/src/lib.rs` | — | 51fcf2f9 Remove the sponsorship: README, website, Sponsor button and About tab |
-| `src-tauri/crates/server/src/invoke.rs` | — | 4aa6178f Economy search: series of 217 economies, country filter and panel from  |
-| `src-tauri/src/commands/mod.rs` | 8cb9f031 Exports: saved to the downloads folder with a File downloaded toast; fast ISO chart data export | 8c74d26f Exports: saved to the downloads folder with a "File downloaded" toast o |
-| `src-tauri/src/commands/ticker.rs` | — | 4aa6178f Economy search: series of 217 economies, country filter and panel from  |
-| `src-tauri/src/lib.rs` | fd7a040e Tick charts for data plugins with ticks; OakScript Logs panel start date and heavy script warning<br>8cb9f031 Exports: saved to the downloads folder with a File downloaded toast; fast ISO chart data export<br>451d8a07 DOM: the broker's order book in the bid / ask size cells, their meters and the totals | 681172e4 Tick charts (1T, 10T, 100T, 1000T) for data plugins with ticks; MT5 plu |
-| `src-tauri/src/plugins/data.rs` | a0d11d4d Symbol search: exchange-qualified matches; data plugin CFDs, futures and funds keep their type<br>9a6b64a7 Bar Replay on tick charts: the ticks after the replay time revealed one at a time<br>fd7a040e Tick charts for data plugins with ticks; OakScript Logs panel start date and heavy script warning | 7ba4e530 Symbol search: "NASDAQ:AAPL" lists the matches on that exchange; a data |
-| `src-tauri/src/plugins/mod.rs` | — | f95ef480 Plugins: a template to write one, and stop a plugin with the processes  |
-| `src/App.tsx` | 7b6bfc76 Replay Trading: broker entry points<br>fd7a040e Tick charts for data plugins with ticks; OakScript Logs panel start date and heavy script warning<br>8cb9f031 Exports: saved to the downloads folder with a File downloaded toast; fast ISO chart data export | 681172e4 Tick charts (1T, 10T, 100T, 1000T) for data plugins with ticks; MT5 plu |
-| `src/agent/bridge.ts` | — | 25a590b6 AI assistant panel: chat with any OpenAI-compatible model that runs the |
-| `src/agent/screener-tools.ts` | — | d4443b94 Screener: one setting for the screener shown, one table of filter opera |
-| `src/backtester/__tests__/oakscript.test.ts` | — | 8786ed6f A symbol's point value from data plugins: futures counted in contracts  |
-| `src/backtester/oakscript.ts` | — | 8786ed6f A symbol's point value from data plugins: futures counted in contracts  |
-| `src/data/__tests__/interval.test.ts` | — | 68d78420 Data plugins: the interval picker follows the intervals the plugin serv |
-| `src/data/__tests__/plugin-intervals.test.ts` | 6398fd95 Plugin bar grid: a bar shared by two sessions counted once, new plugin info without a restart | e80a39b3 Plugin bar grid: a bar shared by two sessions counted once, new plugin  |
-| `src/data/__tests__/symbol-info.test.ts` | — | 8786ed6f A symbol's point value from data plugins: futures counted in contracts  |
-| `src/data/__tests__/watchlist-store.test.ts` | — | 32e89600 Alerts panel: watchlist alerts in the list, webhook status in the log |
-| `src/data/alert-backend.ts` | — | 7f2f04ae Web build: alerts missed while the page was closed are replayed on the  |
-| `src/data/alert-delivery.ts` | — | 1666ac20 Alerts: read intervals with the shared parser |
-| `src/data/alert-store.ts` | — | 220fa84a Alerts: the window evaluates its rules with the shared evaluation, one  |
-| `src/data/app-update.ts` | — | 03ebd34d Main menu: Open link from clipboard, Zoom, Exit; Keyboard shortcuts pan |
-| `src/data/datafeed-live.ts` | fd7a040e Tick charts for data plugins with ticks; OakScript Logs panel start date and heavy script warning | 681172e4 Tick charts (1T, 10T, 100T, 1000T) for data plugins with ticks; MT5 plu |
-| `src/data/deep-link.ts` | — | 17fb114f Chart links: a symbol from the address, opentrader://chart, tab menu Co |
-| `src/data/kv.ts` | — | e98fb3fb kv: list the reopen-closed stack among the localStorage keys, fix comme |
-| `src/data/local-series.ts` | — | 68d78420 Data plugins: the interval picker follows the intervals the plugin serv |
-| `src/data/paid/plan.ts` | — | f411e9d7 Paid tier: real-time session first, probe connections, charts reload on |
-| `src/data/providers/capabilities.ts` | — | d97016d5 Present OpenTrader as an independent open-source app |
-| `src/data/providers/index.ts` | — | e97db812 Move data access to the gateway market API v2 |
-| `src/data/providers/sample.ts` | — | fork-only / no upstream history |
-| `src/data/save-file.ts` | fd7a040e Tick charts for data plugins with ticks; OakScript Logs panel start date and heavy script warning<br>8cb9f031 Exports: saved to the downloads folder with a File downloaded toast; fast ISO chart data export | 8c74d26f Exports: saved to the downloads folder with a "File downloaded" toast o |
-| `src/data/screen-alerts.ts` | — | 220fa84a Alerts: the window evaluates its rules with the shared evaluation, one  |
-| `src/data/screener-api.ts` | — | 99f840f4 Stock screener: download progress on the loading wheel (#229) |
-| `src/data/script-screener.ts` | — | 6cbe3499 Import CSV bars as LOCAL:<name> symbols (#266) |
-| `src/data/session/__tests__/symbol-sessions.test.ts` | — | 8786ed6f A symbol's point value from data plugins: futures counted in contracts  |
-| `src/data/symbol-info.ts` | — | 8786ed6f A symbol's point value from data plugins: futures counted in contracts  |
-| `src/data/watchlist.ts` | — | b5883378 Watchlist: panel labels, icons and menus move to right-rail, dead expor |
-| `src/i18n/catalog.json` | 51af2c05 Audit upstream parity: add missing features, drop superseded assistant files, refresh i18n<br>52b718a8 Quote change against previous close; watchlist upload reads files as the reference app<br>2e92d1f3 Refresh i18n for far-date window and Replay broker entry points | 4a374ae1 Bar Replay on tick charts: the ticks after the replay time revealed one |
-| `src/i18n/de.json` | 51af2c05 Audit upstream parity: add missing features, drop superseded assistant files, refresh i18n<br>73b241ad Chart links: symbol from address, opentrader://chart, tab menu Copy link<br>52b718a8 Quote change against previous close; watchlist upload reads files as the reference app | 681172e4 Tick charts (1T, 10T, 100T, 1000T) for data plugins with ticks; MT5 plu |
-| `src/i18n/es.json` | 51af2c05 Audit upstream parity: add missing features, drop superseded assistant files, refresh i18n<br>73b241ad Chart links: symbol from address, opentrader://chart, tab menu Copy link<br>52b718a8 Quote change against previous close; watchlist upload reads files as the reference app | 681172e4 Tick charts (1T, 10T, 100T, 1000T) for data plugins with ticks; MT5 plu |
-| `src/i18n/fr.json` | 51af2c05 Audit upstream parity: add missing features, drop superseded assistant files, refresh i18n<br>73b241ad Chart links: symbol from address, opentrader://chart, tab menu Copy link<br>52b718a8 Quote change against previous close; watchlist upload reads files as the reference app | 681172e4 Tick charts (1T, 10T, 100T, 1000T) for data plugins with ticks; MT5 plu |
-| `src/i18n/ja.json` | 51af2c05 Audit upstream parity: add missing features, drop superseded assistant files, refresh i18n<br>73b241ad Chart links: symbol from address, opentrader://chart, tab menu Copy link<br>52b718a8 Quote change against previous close; watchlist upload reads files as the reference app | 681172e4 Tick charts (1T, 10T, 100T, 1000T) for data plugins with ticks; MT5 plu |
-| `src/i18n/zh-Hans.json` | 51af2c05 Audit upstream parity: add missing features, drop superseded assistant files, refresh i18n<br>73b241ad Chart links: symbol from address, opentrader://chart, tab menu Copy link<br>52b718a8 Quote change against previous close; watchlist upload reads files as the reference app | 681172e4 Tick charts (1T, 10T, 100T, 1000T) for data plugins with ticks; MT5 plu |
-| `src/i18n/zh-Hant.json` | 51af2c05 Audit upstream parity: add missing features, drop superseded assistant files, refresh i18n<br>73b241ad Chart links: symbol from address, opentrader://chart, tab menu Copy link<br>52b718a8 Quote change against previous close; watchlist upload reads files as the reference app | 681172e4 Tick charts (1T, 10T, 100T, 1000T) for data plugins with ticks; MT5 plu |
-| `src/styles/app-settings.css` | — | 225ecc6e Bug reports: diagnostic info in Settings > About and for agents, strict |
-| `src/window/chart/SymbolInfoDialog.tsx` | — | 8786ed6f A symbol's point value from data plugins: futures counted in contracts  |
-| `src/window/chart/__tests__/chart-aggregate.test.ts` | — | 38e17eaf Weekly and monthly bars stamped at the first trading session (#170) |
-| `src/window/chart/__tests__/countdown.test.ts` | — | 68d78420 Data plugins: the interval picker follows the intervals the plugin serv |
-| `src/window/chart/__tests__/profile-poc.test.ts` | — | 68d78420 Data plugins: the interval picker follows the intervals the plugin serv |
-| `src/window/chart/view/history.ts` | d678830a Sync followers load a window of bars around a far date | fc5c6d30 Sync followers load a window of bars around a far date (#310) |
-| `src/window/chart/view/snapshot.ts` | 8cb9f031 Exports: saved to the downloads folder with a File downloaded toast; fast ISO chart data export | 8c74d26f Exports: saved to the downloads folder with a "File downloaded" toast o |
-| `src/window/chart/view/symbol-load.ts` | — | af6564a2 The chart is given 60,000 bars around the view on a long history |
-| `src/window/drawings/image-store.ts` | — | 94f20910 Drawing core import path: lightweight-charts-drawing/core |
-| `src/window/header/AppSettingsDialog.tsx` | — | 1494bba4 Plugins: plugin host, Plugins settings tab and data plugins (#313, #314 |
-| `src/window/header/app-settings/AboutTab.tsx` | — | 225ecc6e Bug reports: diagnostic info in Settings > About and for agents, strict |
-| `src/window/right-rail/WatchlistDetail.tsx` | — | ea8edb6e Details panel follows a data plugin's live quotes (#356) |
-| `src/window/right-rail/watchlist/cells.ts` | — | 37bf5dd1 Watchlist and details: prices on the symbol's tick size (#319) |
-| `src/window/right-rail/watchlist/format.ts` | — | 37bf5dd1 Watchlist and details: prices on the symbol's tick size (#319) |
-| `src/window/shell/app-tabs.ts` | fd7a040e Tick charts for data plugins with ticks; OakScript Logs panel start date and heavy script warning | 681172e4 Tick charts (1T, 10T, 100T, 1000T) for data plugins with ticks; MT5 plu |
-| `src/window/shell/tabs.ts` | — | 2160c84d Panels per tab, synced crosshair legends, screener Maximize and loading |
-| `src/window/strategy-tester/EquityChart.tsx` | 8cb9f031 Exports: saved to the downloads folder with a File downloaded toast; fast ISO chart data export | 8c74d26f Exports: saved to the downloads folder with a "File downloaded" toast o |
-| `src/window/trading/AccountManager.tsx` | — | 7dd2790f Order ticket: quantity in money / % balance, Extra settings with time i |
-| `src/window/trading/OrderPresets.tsx` | bb9c394b Trading: order price rules in the ticket and on dragged lines; stop limit one tick beyond its stop | 382d69b9 Trading: order price rules in the ticket and on dragged lines; stop lim |
-
-### C — Intentional fork changes (8 files)
+### B — Upstream code adopted / fork-adapted (80 files)
 
 | File | Our commits touching it | Upstream origin (last commit) |
 |---|---|---|
-| `.env.example` | — | e97db812 Move data access to the gateway market API v2 |
-| `.gitignore` | — | ba4d913b MetaTrader 5 plugin (#316) |
-| `AGENTS.md` | 96fbbef1 OpenAlgo 0.1.18: a bodyless GET declares no body type, a tick pushes at once, a rate limit is retried | 3bf92e80 Language: every interface text in the catalog and translated, data left |
-| `README.md` | — | 225ecc6e Bug reports: diagnostic info in Settings > About and for agents, strict |
-| `package-lock.json` | 1e9b76f4 OpenTrader 0.4.29 version bump (drawing ref kept at v0.10.1 for the fork) | 1eff429a OpenTrader 0.4.29 |
-| `package.json` | 1e9b76f4 OpenTrader 0.4.29 version bump (drawing ref kept at v0.10.1 for the fork) | 1eff429a OpenTrader 0.4.29 |
-| `src-tauri/tauri.conf.json` | 1e9b76f4 OpenTrader 0.4.29 version bump (drawing ref kept at v0.10.1 for the fork) | 1eff429a OpenTrader 0.4.29 |
-| `vite.config.ts` | — | 83c968ab Workers that fail to start: reported apart, started again, reload offer |
+| `docs/backtesting.html` | 142dbc25 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem)<br>8a267811 Website: Script API reference in the Features menu and the footer of every page<br>e6e8f456 NinjaTrader 8 plugin 0.1.0: futures data (#412); plugin setup guides on the website | da9e8c31 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem) |
+| `docs/bar-replay.html` | 142dbc25 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem)<br>8a267811 Website: Script API reference in the Features menu and the footer of every page<br>e6e8f456 NinjaTrader 8 plugin 0.1.0: futures data (#412); plugin setup guides on the website | da9e8c31 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem) |
+| `docs/download.html` | 142dbc25 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem)<br>8a267811 Website: Script API reference in the Features menu and the footer of every page<br>3349e8f6 Tick charts on the app's own data for real-time accounts; scripts read tick timeframes | da9e8c31 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem) |
+| `docs/drawing-tools.html` | 142dbc25 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem)<br>8a267811 Website: Script API reference in the Features menu and the footer of every page<br>e6e8f456 NinjaTrader 8 plugin 0.1.0: futures data (#412); plugin setup guides on the website | da9e8c31 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem) |
+| `docs/index.html` | 142dbc25 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem)<br>8a267811 Website: Script API reference in the Features menu and the footer of every page<br>3349e8f6 Tick charts on the app's own data for real-time accounts; scripts read tick timeframes | da9e8c31 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem) |
+| `docs/scripting.html` | 142dbc25 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem)<br>8a267811 Website: Script API reference in the Features menu and the footer of every page<br>596b1199 Website: script API reference page, generated from oakscriptjs (oakscriptjs 0.26.2) | da9e8c31 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem) |
+| `docs/site.css` | 142dbc25 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem)<br>596b1199 Website: script API reference page, generated from oakscriptjs (oakscriptjs 0.26.2)<br>e6e8f456 NinjaTrader 8 plugin 0.1.0: futures data (#412); plugin setup guides on the website | da9e8c31 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem) |
+| `docs/stock-screener.html` | 142dbc25 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem)<br>8a267811 Website: Script API reference in the Features menu and the footer of every page<br>e6e8f456 NinjaTrader 8 plugin 0.1.0: futures data (#412); plugin setup guides on the website | da9e8c31 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem) |
+| `docs/technical-indicators.html` | 142dbc25 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem)<br>8a267811 Website: Script API reference in the Features menu and the footer of every page<br>e6e8f456 NinjaTrader 8 plugin 0.1.0: futures data (#412); plugin setup guides on the website | da9e8c31 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem) |
+| `index.html` | 22ca1ed7 Startup splash: spinning wheel, stays up until the charts have their bars<br>b2253613 No "delayed" notice before live data: splash line removed, title bar badge waits for the tier at start<br>8d3b4d95 Embeds open with no startup splash | 24a29c9c Startup splash: spinning wheel, stays up until the charts have their bars |
+| `plugins/PROTOCOL.md` | 6f7b759d Trading: a hedging account's positions each on their own chart line<br>e43caeac Plugin watchlists keep their favourite while the plugin waits for its login<br>5c8498f1 Server clock: the market's time from the gateway, not the computer's clock | ba3c6afe Trading: a hedging account's positions each on their own chart line (#446) |
+| `plugins/ibkr/src/ib.rs` | 12322595 IBKR plugin 0.6.0, MetaTrader 5 plugin 0.4.0: toasts for a lost connection and failed protection<br>0b4465fd Plugin catalog: MetaTrader 5 0.2.0; IBKR 0.5.0: routing selector and catalog<br>c4403f4e IBKR plugin: order preview (what-if) and Outside RTH for the order and its exits | 5672ccec IBKR plugin 0.6.0, MetaTrader 5 plugin 0.4.0: toasts for a lost connection and failed protection (#401) |
+| `src-tauri/crates/core/src/commands.rs` | 2100d50f Themes screen: business groups, companies by purity and the companies that move together<br>5c8498f1 Server clock: the market's time from the gateway, not the computer's clock<br>48ec2c9c Economy search: series of 217 economies, country filter and panel from the catalog | 34793f64 Themes screen: business groups, companies by purity and the companies that move together |
+| `src-tauri/crates/core/src/data/market_rest/mod.rs` | 2100d50f Themes screen: business groups, companies by purity and the companies that move together<br>e2d21c62 Scalping Desk: level 1 windows on a free desk, and their feed<br>5c8498f1 Server clock: the market's time from the gateway, not the computer's clock | 34793f64 Themes screen: business groups, companies by purity and the companies that move together |
+| `src-tauri/crates/core/src/data/market_rest/reference.rs` | 5c8498f1 Server clock: the market's time from the gateway, not the computer's clock<br>b217f54b Stock screener: OTC symbols, with the reference's Primary listing rule and exchange names<br>721bca0a Scripts read every syminfo field and the symbol's dividends, splits and earnings | 7333ed79 Server clock: the market's time from the gateway, not the computer's clock (#422) |
+| `src-tauri/crates/core/src/data/provider/gateway.rs` | 5c8498f1 Server clock: the market's time from the gateway, not the computer's clock<br>721bca0a Scripts read every syminfo field and the symbol's dividends, splits and earnings<br>c205f0b2 Watchlist upload reads files as the reference app; values that cannot be tickers are not asked for | 7333ed79 Server clock: the market's time from the gateway, not the computer's clock (#422) |
+| `src-tauri/crates/core/src/data/provider/mod.rs` | 2cc249a7 Assistant tool get_revenue_breakdown: revenue by segment, product line, country and customer<br>3584d543 Agent tools: company fundamentals and filings (get_fundamentals, list_filings, read_filing)<br>b74933dd OpenAlgo provider for the Rust backend: /quotes REST poller, sessions, history and icons, configured only by OPENALGO_* env; sample provider removed | 12322871 Assistant tool get_revenue_breakdown: revenue by segment, product line, country and customer (#337) |
+| `src-tauri/crates/core/src/history/mod.rs` | 44b416e0 Seconds charts show the last session on weekends, Mondays and after holidays<br>3c221718 Sync upstream v0.4.20..7db4d6fa: UI kit split into shared dialogs / form controls, chart view core objects and undo-step stores, alerts evaluated by the backend engine on shared vectors, Rust backend shared command bodies (clippy clean), scripts session-aware resampling, i18n static-text tests. Fork ports: the web Data tab rebuilt in app-settings/, watchlist seeds from the active source, the hand-written datafeed wrappers trimmed, the zh dictionaries gained the DataTab texts.<br>52a31b46 Drop the OpenAlgo history floors: scroll-back pages as far as the source answers | 71e0e28d Seconds charts show the last session on weekends, Mondays and after holidays (#429) |
+| `src-tauri/crates/core/src/lib.rs` | 5c8498f1 Server clock: the market's time from the gateway, not the computer's clock<br>478f1f2a Sync upstream 48ad255..2f607251 (v0.4.23): the plugin system — broker plugins and the account manager (#315), the plugin host with a Plugins settings tab, data plugins, the Interactive Brokers plugin (#317) and the MetaTrader 5 plugin (#316) with the plugin catalog and protocol; the focused chart's bid/ask asked from the connected broker; OakScript editor profiler mode (#312), script logs (#323) and a More menu (#324); agent tools for the assistant model v3 (notes, journal summary, trade files, indicator help texts); dev builds record assistant file attachments; panel seams; screener usage statistics; seconds charts skip the tail refresh while the market is closed; CI on Node 24; the 0.4.23 version bump (lightweight-charts-indicators 0.24.0).<br>3c221718 Sync upstream v0.4.20..7db4d6fa: UI kit split into shared dialogs / form controls, chart view core objects and undo-step stores, alerts evaluated by the backend engine on shared vectors, Rust backend shared command bodies (clippy clean), scripts session-aware resampling, i18n static-text tests. Fork ports: the web Data tab rebuilt in app-settings/, watchlist seeds from the active source, the hand-written datafeed wrappers trimmed, the zh dictionaries gained the DataTab texts. | 7333ed79 Server clock: the market's time from the gateway, not the computer's clock (#422) |
+| `src-tauri/crates/server/src/invoke.rs` | 2100d50f Themes screen: business groups, companies by purity and the companies that move together<br>5c8498f1 Server clock: the market's time from the gateway, not the computer's clock<br>48ec2c9c Economy search: series of 217 economies, country filter and panel from the catalog | 34793f64 Themes screen: business groups, companies by purity and the companies that move together |
+| `src-tauri/src/commands/mod.rs` | 2100d50f Themes screen: business groups, companies by purity and the companies that move together<br>8cb9f031 Exports: saved to the downloads folder with a File downloaded toast; fast ISO chart data export<br>1effb194 Import CSV bars as LOCAL:<name> symbols | 34793f64 Themes screen: business groups, companies by purity and the companies that move together |
+| `src-tauri/src/commands/ticker.rs` | 804396cb Data requests: an off plugin's symbols are not asked of the gateway; a request the server alone keeps failing stops retrying<br>48ec2c9c Economy search: series of 217 economies, country filter and panel from the catalog<br>6f1d295b OpenAlgo plugin: data + trading over Plugin API 2, and search parity with the built-in provider | f4c5d305 Data requests: an off plugin's symbols are not asked of the gateway; a request the server alone keeps failing stops retrying |
+| `src-tauri/src/lib.rs` | 2100d50f Themes screen: business groups, companies by purity and the companies that move together<br>e2d21c62 Scalping Desk: level 1 windows on a free desk, and their feed<br>2613df9d App update: MSI copies install with the admin prompt, an install that did not take is reported | 34793f64 Themes screen: business groups, companies by purity and the companies that move together |
+| `src-tauri/src/plugins/data.rs` | f19fafee Scalping Desk: exchanges of the best bid and ask, a grid, window icons; tab icon aligned<br>e2d21c62 Scalping Desk: level 1 windows on a free desk, and their feed<br>3cadfe5b Plugin quotes: sent to the windows the newest per symbol every 16 ms, as the market stream's | 870685b9 Scalping Desk: exchanges of the best bid and ask, a grid, window icons; tab icon aligned |
+| `src-tauri/src/plugins/mod.rs` | 3cadfe5b Plugin quotes: sent to the windows the newest per symbol every 16 ms, as the market stream's<br>57c5508d Symbol search leaves out the recent symbols of a data plugin turned off, removed or replaced<br>e43caeac Plugin watchlists keep their favourite while the plugin waits for its login | 239b4549 Plugin quotes: sent to the windows the newest per symbol every 16 ms, as the market stream's (#249) |
+| `src/App.tsx` | e30610f8 Web demo: no alerts<br>d24e009e Account sync for settings, watchlists, layouts, drawings, scripts and alerts<br>1de29c68 Scalping Desk: chart windows are chart tabs' charts | a2aa6c6c Web demo: no alerts |
+| `src/agent/bridge.ts` | 892ff48a AI assistant panel: chat with any OpenAI-compatible model that runs the app's tools<br>90ace272 Coding agents: a local MCP server in the app (upstream cherry-pick dccece6) | f6bef0f2 AI assistant panel: chat with any OpenAI-compatible model that runs the app's tools (#234) |
+| `src/agent/screener-tools.ts` | b217f54b Stock screener: OTC symbols, with the reference's Primary listing rule and exchange names<br>baba667f Agent screener tools: a saved screen takes > and < on Market cap as an open range<br>aa261bbc Screener: a filter with no match no longer spins the wheel forever on a market holiday | fde8b61e Stock screener: OTC symbols, with the reference's Primary listing rule and exchange names (#218) |
+| `src/backtester/__tests__/oakscript.test.ts` | faa5674c Adapt upstream fix batch: bindings for events/fields, fix upstream test's missing close import<br>23a7de83 Data plugins: a symbol's extra series (open interest) and instrument values<br>9f3be6d1 A symbol's point value from data plugins: futures counted in contracts | d4fca3f4 Data plugins: a symbol's extra series (open interest) and instrument values (#383) |
+| `src/backtester/oakscript.ts` | 9fdf5d82 Script Lab: repaint and lookahead check<br>3b359241 Script Lab: a tab for developing strategies and indicators<br>721bca0a Scripts read every syminfo field and the symbol's dividends, splits and earnings | 53da4592 Script Lab: repaint and lookahead check (#445) |
+| `src/data/__tests__/interval.test.ts` | 3c221718 Sync upstream v0.4.20..7db4d6fa: UI kit split into shared dialogs / form controls, chart view core objects and undo-step stores, alerts evaluated by the backend engine on shared vectors, Rust backend shared command bodies (clippy clean), scripts session-aware resampling, i18n static-text tests. Fork ports: the web Data tab rebuilt in app-settings/, watchlist seeds from the active source, the hand-written datafeed wrappers trimmed, the zh dictionaries gained the DataTab texts. | 10e90da1 Data plugins: the interval picker follows the intervals the plugin serves (#318) |
+| `src/data/__tests__/plugin-intervals.test.ts` | 57c5508d Symbol search leaves out the recent symbols of a data plugin turned off, removed or replaced<br>6398fd95 Plugin bar grid: a bar shared by two sessions counted once, new plugin info without a restart | 93a5d2da Symbol search leaves out the recent symbols of a data plugin turned off, removed or replaced (#428) |
+| `src/data/__tests__/symbol-info.test.ts` | 9f3be6d1 A symbol's point value from data plugins: futures counted in contracts<br>801cc3dd Symbol info: a Type row for futures, options and indices (the broker's instrumenttype mapped onto the app's types, like search's filter; index venues back up an unknown type)<br>29ca08fa Symbol info: week session bar of the legend status popup (upstream cherry-pick 5921715; point value + ISIN tests kept) | 9ade268f A symbol's point value from data plugins: futures counted in contracts (#345) |
+| `src/data/__tests__/watchlist-store.test.ts` | c382864e Add symbol: a ###NAME item in a comma list starts a section, its symbols go under it<br>5fbb314e Watchlists dialog: an emoji for each list from its rename field, lists reordered by drag and drop<br>7a0e8e83 Plugin catalog: MetaTrader 5 0.3.0; Watchlist: at most 1000 symbols and sections per list | 53469f9c Add symbol: a ###NAME item in a comma list starts a section, its symbols go under it (#434) |
+| `src/data/alert-backend.ts` | ff80d892 Account sync: fix lost changes, account switches, races and limits<br>5c8498f1 Server clock: the market's time from the gateway, not the computer's clock<br>b0358d74 Sync upstream 7db4d6f..e16ec73: theme tokens across the UI, plurals as whole phrases, the alerts Log as a history, missed web alerts replayed on the next visit, the window signing its alert rules with the drawing points. Fork ports: the DataTab texts re-inserted into the zh dictionaries. | 10a915c0 Account sync: fix lost changes, account switches, races and limits |
+| `src/data/alert-delivery.ts` | 3c221718 Sync upstream v0.4.20..7db4d6fa: UI kit split into shared dialogs / form controls, chart view core objects and undo-step stores, alerts evaluated by the backend engine on shared vectors, Rust backend shared command bodies (clippy clean), scripts session-aware resampling, i18n static-text tests. Fork ports: the web Data tab rebuilt in app-settings/, watchlist seeds from the active source, the hand-written datafeed wrappers trimmed, the zh dictionaries gained the DataTab texts. | 42c51c28 Alerts: read intervals with the shared parser |
+| `src/data/alert-store.ts` | d24e009e Account sync for settings, watchlists, layouts, drawings, scripts and alerts<br>3c221718 Sync upstream v0.4.20..7db4d6fa: UI kit split into shared dialogs / form controls, chart view core objects and undo-step stores, alerts evaluated by the backend engine on shared vectors, Rust backend shared command bodies (clippy clean), scripts session-aware resampling, i18n static-text tests. Fork ports: the web Data tab rebuilt in app-settings/, watchlist seeds from the active source, the hand-written datafeed wrappers trimmed, the zh dictionaries gained the DataTab texts.<br>13c16aa6 Alerts panel: watchlist alerts in the list, webhook status in the log | afc850d9 Account sync for settings, watchlists, layouts, drawings, scripts and alerts |
+| `src/data/app-update.ts` | 2613df9d App update: MSI copies install with the admin prompt, an install that did not take is reported<br>b02fa548 App update: check and download through a SOCKS5 proxy; say why a check failed<br>89b90aae Install token: data calls wait for first registration, a disabled copy says so | ac14181c App update: MSI copies install with the admin prompt, an install that did not take is reported (#443) |
+| `src/data/cloud-sync/__tests__/keys.test.ts` | 13cd9238 Tests: keep fork-only broker/data-source/drawing-image keys local to the computer<br>d24e009e Account sync for settings, watchlists, layouts, drawings, scripts and alerts | afc850d9 Account sync for settings, watchlists, layouts, drawings, scripts and alerts |
+| `src/data/datafeed-live.ts` | e2e8e97e Web demo: no Community, sign-in, account sync or live stream<br>3cadfe5b Plugin quotes: sent to the windows the newest per symbol every 16 ms, as the market stream's<br>0037561a Formula symbols: spreads like AAPL/MSFT on charts, watchlists, uploaded lists and the symbol search | 5ab3a3a5 Web demo: no Community, sign-in, account sync or live stream |
+| `src/data/datafeed-rest.ts` | 11b8effd Sync bindings, i18n and fixed drafts for issues #422, #423<br>0037561a Formula symbols: spreads like AAPL/MSFT on charts, watchlists, uploaded lists and the symbol search<br>093869c1 Plugins: data.symbolInfoChanged lets a data plugin say its symbols' info changed | 85ac319b Formula symbols: spreads like AAPL/MSFT on charts, watchlists, uploaded lists and the symbol search |
+| `src/data/deep-link.ts` | 32852f83 Chart links: a symbol from the address, opentrader://chart, tab menu Copy link (#350) | c67f6c2c Chart links: a symbol from the address, opentrader://chart, tab menu Copy link (#350) |
+| `src/data/kv.ts` | d24e009e Account sync for settings, watchlists, layouts, drawings, scripts and alerts<br>3c221718 Sync upstream v0.4.20..7db4d6fa: UI kit split into shared dialogs / form controls, chart view core objects and undo-step stores, alerts evaluated by the backend engine on shared vectors, Rust backend shared command bodies (clippy clean), scripts session-aware resampling, i18n static-text tests. Fork ports: the web Data tab rebuilt in app-settings/, watchlist seeds from the active source, the hand-written datafeed wrappers trimmed, the zh dictionaries gained the DataTab texts.<br>d25ea6af OpenAlgo cloud-KV: browser-shell persistence rides the broker /api/v1/chart preference record (field-merge upsert; dirty-key debounced pushes; boot mirror; stale-key local-wins). BRANCH-FLAGGED: one additive backend branch in src/data/kv.ts hydrate (registry of sources owning a cloud KV; localStorage fallback untouched); Tauri desktop path byte-identical | afc850d9 Account sync for settings, watchlists, layouts, drawings, scripts and alerts |
+| `src/data/local-series.ts` | 186a004b Imported series: trading hours for future bars and built bars<br>73b2d0bc Watchlist: an imported series' new last bar shows as soon as it is imported or synced<br>42d1481c Imported series hold one file of bars per bar size: recent minute bars and years of daily bars under one symbol | 2a5151c4 Imported series: trading hours for future bars and built bars (#450) |
+| `src/data/paid/plan.ts` | b2253613 No "delayed" notice before live data: splash line removed, title bar badge waits for the tier at start<br>3349e8f6 Tick charts on the app's own data for real-time accounts; scripts read tick timeframes<br>9434dd49 Live data (beta): signed-out users are reminded once, a week after the first notice | b5e98211 No "delayed" notice before live data: splash line removed, title bar badge waits for the tier at start |
+| `src/data/providers/capabilities.ts` | 84969244 Pluggable data sources: DataSource socket + rewire all consumers<br>44d7273a Present OpenTrader as an independent open-source app<br>13be858f OpenTrader 0.1.0 | 41b46e37 Present OpenTrader as an independent open-source app |
+| `src/data/providers/index.ts` | c19e5ccb Cherry-pick origin/main gateway market API v2 (e97db81)<br>628d2ef8 All providers live in providers/ (one file each)<br>063829d1 One file per provider: fold engines + adapters into sources/<name>.ts | ca5da6a0 Move data access to the gateway market API v2 |
+| `src/data/save-file.ts` | fd7a040e Tick charts for data plugins with ticks; OakScript Logs panel start date and heavy script warning<br>8cb9f031 Exports: saved to the downloads folder with a File downloaded toast; fast ISO chart data export | 8e67fdab Exports: saved to the downloads folder with a "File downloaded" toast on the desktop; fast ISO chart data export (#369) |
+| `src/data/screen-alerts.ts` | 5c8498f1 Server clock: the market's time from the gateway, not the computer's clock<br>3c221718 Sync upstream v0.4.20..7db4d6fa: UI kit split into shared dialogs / form controls, chart view core objects and undo-step stores, alerts evaluated by the backend engine on shared vectors, Rust backend shared command bodies (clippy clean), scripts session-aware resampling, i18n static-text tests. Fork ports: the web Data tab rebuilt in app-settings/, watchlist seeds from the active source, the hand-written datafeed wrappers trimmed, the zh dictionaries gained the DataTab texts.<br>37c48247 Stock screener: loading wheel until the first complete table (#228) | 7333ed79 Server clock: the market's time from the gateway, not the computer's clock (#422) |
+| `src/data/screener-api.ts` | 55d644d7 Stock screener: download progress on the loading wheel (#229)<br>8e35072d Screener: custom EMA, SMA and RSI lengths (#201)<br>fbe491c0 Merge main (screener popular screens + values) into sample-web-clean | e8d43ca7 Stock screener: download progress on the loading wheel (#229) |
+| `src/data/script-screener.ts` | f675ce6d Script Lab: run a strategy over a symbol list<br>5c8498f1 Server clock: the market's time from the gateway, not the computer's clock<br>1effb194 Import CSV bars as LOCAL:<name> symbols | 5b17b000 Script Lab: run a strategy over a symbol list (#445) |
+| `src/data/session/__tests__/symbol-sessions.test.ts` | 6a8dd3b6 Charts opened before their data plugin was installed or turned on fill in once it connects<br>7a0e8e83 Plugin catalog: MetaTrader 5 0.3.0; Watchlist: at most 1000 symbols and sections per list<br>f600ab96 MT5 bars on the terminal's clock: candles no longer start one minute late | ac573e68 Charts opened before their data plugin was installed or turned on fill in once it connects (#409) |
+| `src/data/symbol-info.ts` | 23a7de83 Data plugins: a symbol's extra series (open interest) and instrument values<br>9f3be6d1 A symbol's point value from data plugins: futures counted in contracts<br>801cc3dd Symbol info: a Type row for futures, options and indices (the broker's instrumenttype mapped onto the app's types, like search's filter; index venues back up an unknown type) | d4fca3f4 Data plugins: a symbol's extra series (open interest) and instrument values (#383) |
+| `src/data/watchlist.ts` | 18922168 Watchlist: add columns of metrics and of indicators on any timeframe<br>3c221718 Sync upstream v0.4.20..7db4d6fa: UI kit split into shared dialogs / form controls, chart view core objects and undo-step stores, alerts evaluated by the backend engine on shared vectors, Rust backend shared command bodies (clippy clean), scripts session-aware resampling, i18n static-text tests. Fork ports: the web Data tab rebuilt in app-settings/, watchlist seeds from the active source, the hand-written datafeed wrappers trimmed, the zh dictionaries gained the DataTab texts.<br>b51d3c84 Watchlist: Relative volume and Turnover columns (#200) | 5901f3ad Watchlist: add columns of metrics and of indicators on any timeframe |
+| `src/i18n/catalog.json` | d24e009e Account sync for settings, watchlists, layouts, drawings, scripts and alerts<br>c458d6d1 Community: an Announcements section for the project's news<br>1de29c68 Scalping Desk: chart windows are chart tabs' charts | afc850d9 Account sync for settings, watchlists, layouts, drawings, scripts and alerts |
+| `src/i18n/de.json` | d24e009e Account sync for settings, watchlists, layouts, drawings, scripts and alerts<br>c458d6d1 Community: an Announcements section for the project's news<br>f19fafee Scalping Desk: exchanges of the best bid and ask, a grid, window icons; tab icon aligned | afc850d9 Account sync for settings, watchlists, layouts, drawings, scripts and alerts |
+| `src/i18n/es.json` | d24e009e Account sync for settings, watchlists, layouts, drawings, scripts and alerts<br>c458d6d1 Community: an Announcements section for the project's news<br>f19fafee Scalping Desk: exchanges of the best bid and ask, a grid, window icons; tab icon aligned | afc850d9 Account sync for settings, watchlists, layouts, drawings, scripts and alerts |
+| `src/i18n/fr.json` | d24e009e Account sync for settings, watchlists, layouts, drawings, scripts and alerts<br>c458d6d1 Community: an Announcements section for the project's news<br>f19fafee Scalping Desk: exchanges of the best bid and ask, a grid, window icons; tab icon aligned | afc850d9 Account sync for settings, watchlists, layouts, drawings, scripts and alerts |
+| `src/i18n/ja.json` | d24e009e Account sync for settings, watchlists, layouts, drawings, scripts and alerts<br>c458d6d1 Community: an Announcements section for the project's news<br>f19fafee Scalping Desk: exchanges of the best bid and ask, a grid, window icons; tab icon aligned | afc850d9 Account sync for settings, watchlists, layouts, drawings, scripts and alerts |
+| `src/i18n/zh-Hans.json` | d24e009e Account sync for settings, watchlists, layouts, drawings, scripts and alerts<br>c458d6d1 Community: an Announcements section for the project's news<br>f19fafee Scalping Desk: exchanges of the best bid and ask, a grid, window icons; tab icon aligned | afc850d9 Account sync for settings, watchlists, layouts, drawings, scripts and alerts |
+| `src/i18n/zh-Hant.json` | d24e009e Account sync for settings, watchlists, layouts, drawings, scripts and alerts<br>c458d6d1 Community: an Announcements section for the project's news<br>f19fafee Scalping Desk: exchanges of the best bid and ask, a grid, window icons; tab icon aligned | afc850d9 Account sync for settings, watchlists, layouts, drawings, scripts and alerts |
+| `src/styles/app-settings.css` | d24e009e Account sync for settings, watchlists, layouts, drawings, scripts and alerts<br>38e6a308 Settings > Plugins: shorter cards that stay inside the dialog<br>b02fa548 App update: check and download through a SOCKS5 proxy; say why a check failed | afc850d9 Account sync for settings, watchlists, layouts, drawings, scripts and alerts |
+| `src/window/chart/SymbolInfoDialog.tsx` | 5c8498f1 Server clock: the market's time from the gateway, not the computer's clock<br>23a7de83 Data plugins: a symbol's extra series (open interest) and instrument values<br>9f3be6d1 A symbol's point value from data plugins: futures counted in contracts | 7333ed79 Server clock: the market's time from the gateway, not the computer's clock (#422) |
+| `src/window/chart/__tests__/chart-aggregate.test.ts` | f2aaf620 Weekly and monthly bars stamped at the first trading session (upstream cherry-pick 38e17ea)<br>b5aaf0fc Cherry-pick origin/main vitest suite (5c7c3b5)<br>e5e84b31 Cherry-pick origin/main vitest suite (5c7c3b5) | a36f06fe Weekly and monthly bars stamped at the first trading session (#170) |
+| `src/window/chart/__tests__/countdown.test.ts` | f9c4519b One paint per tick with studies on the price scale<br>0ef22918 Countdown: a light update of its series every second, not a full one<br>e5e84b31 Cherry-pick origin/main vitest suite (5c7c3b5) | 10e90da1 Data plugins: the interval picker follows the intervals the plugin serves (#318) |
+| `src/window/chart/__tests__/profile-poc.test.ts` | 3c221718 Sync upstream v0.4.20..7db4d6fa: UI kit split into shared dialogs / form controls, chart view core objects and undo-step stores, alerts evaluated by the backend engine on shared vectors, Rust backend shared command bodies (clippy clean), scripts session-aware resampling, i18n static-text tests. Fork ports: the web Data tab rebuilt in app-settings/, watchlist seeds from the active source, the hand-written datafeed wrappers trimmed, the zh dictionaries gained the DataTab texts. | 10e90da1 Data plugins: the interval picker follows the intervals the plugin serves (#318) |
+| `src/window/chart/indicators/script-chart.ts` | 3b359241 Script Lab: a tab for developing strategies and indicators<br>f275cc0f Restore fork translations and mark issue #424 fixed upstream<br>721bca0a Scripts read every syminfo field and the symbol's dividends, splits and earnings | 404268e2 Script Lab: a tab for developing strategies and indicators (#444) |
+| `src/window/chart/view/snapshot.ts` | 46145b41 Chart: 'Value is null' from a price-axis tap during a chart drag, and from an axis not built yet<br>ec825487 Legend: each pane's legend stays inside its pane; a short pane shows '+K' for the studies it has no room for<br>8cb9f031 Exports: saved to the downloads folder with a File downloaded toast; fast ISO chart data export | 03c04baf Chart: 'Value is null' from a price-axis tap during a chart drag, and from an axis not built yet |
+| `src/window/desk/DeskScreen.tsx` | 327ce30e Bindings: themes commands/types, level 1 commands, quote exchanges (fork fallback)<br>1de29c68 Scalping Desk: chart windows are chart tabs' charts<br>f19fafee Scalping Desk: exchanges of the best bid and ask, a grid, window icons; tab icon aligned | 9e9f3d29 Scalping Desk: chart windows are chart tabs' charts |
+| `src/window/drawings/image-store.ts` | 6fb341c0 Browser drawing images + snapshot open (no backend)<br>3c991ded Cherry-pick origin/main drawing-core path rename (tv to core, v0.2.3)<br>44d7273a Present OpenTrader as an independent open-source app | 9b47017e Drawing core import path: lightweight-charts-drawing/core |
+| `src/window/header/AppSettingsDialog.tsx` | e30610f8 Web demo: no alerts<br>d24e009e Account sync for settings, watchlists, layouts, drawings, scripts and alerts<br>478f1f2a Sync upstream 48ad255..2f607251 (v0.4.23): the plugin system — broker plugins and the account manager (#315), the plugin host with a Plugins settings tab, data plugins, the Interactive Brokers plugin (#317) and the MetaTrader 5 plugin (#316) with the plugin catalog and protocol; the focused chart's bid/ask asked from the connected broker; OakScript editor profiler mode (#312), script logs (#323) and a More menu (#324); agent tools for the assistant model v3 (notes, journal summary, trade files, indicator help texts); dev builds record assistant file attachments; panel seams; screener usage statistics; seconds charts skip the tail refresh while the market is closed; CI on Node 24; the 0.4.23 version bump (lightweight-charts-indicators 0.24.0). | a2aa6c6c Web demo: no alerts |
+| `src/window/header/app-settings/AboutTab.tsx` | b02fa548 App update: check and download through a SOCKS5 proxy; say why a check failed<br>7560ec1c Bug reports: diagnostic info in Settings > About and for agents, stricter issue forms<br>7767c945 Sync upstream 02129eb0..b3fca44: German, Spanish and Japanese as complete languages (dictionaries, glossaries, number, date and duration formats), words given their senses, the screen walk runs every state, French numbers on drawings and indexed scales, the dev server stops watching .tmp and agent worktrees. Fork ports: the DataTab and sample-provider texts translated into all six complete-language dictionaries, the catalog re-extracted with nothing lost. | ce3f1db4 App update: check and download through a SOCKS5 proxy; say why a check failed (#399) |
+| `src/window/right-rail/WatchlistDetail.tsx` | 73b2d0bc Watchlist: an imported series' new last bar shows as soon as it is imported or synced<br>0037561a Formula symbols: spreads like AAPL/MSFT on charts, watchlists, uploaded lists and the symbol search<br>5c8498f1 Server clock: the market's time from the gateway, not the computer's clock | 1c9e0d5f Watchlist: an imported series' new last bar shows as soon as it is imported or synced (#437) |
+| `src/window/right-rail/watchlist/cells.ts` | 18922168 Watchlist: add columns of metrics and of indicators on any timeframe<br>e29cad80 Plugins: ask symbol info again when the data plugins change<br>838e805f Sync upstream e16ec73..02129eb0: French as a complete language (dictionary, glossary, number/date/price formats), the right-to-left pseudo-language and mirroring helpers, plurals and senses checked per language, the catalog as the single completeness gate (static-text test folded into it). Fork ports: the DataTab and sample-provider texts entered the catalog (i18n:extract) and the zh-Hans / zh-Hant / fr dictionaries, the synthetic headline is built through translateWith instead of a joined string. | 5901f3ad Watchlist: add columns of metrics and of indicators on any timeframe |
+| `src/window/right-rail/watchlist/format.ts` | 11b8effd Sync bindings, i18n and fixed drafts for issues #422, #423<br>5c8498f1 Server clock: the market's time from the gateway, not the computer's clock<br>838e805f Sync upstream e16ec73..02129eb0: French as a complete language (dictionary, glossary, number/date/price formats), the right-to-left pseudo-language and mirroring helpers, plurals and senses checked per language, the catalog as the single completeness gate (static-text test folded into it). Fork ports: the DataTab and sample-provider texts entered the catalog (i18n:extract) and the zh-Hans / zh-Hant / fr dictionaries, the synthetic headline is built through translateWith instead of a joined string. | 7333ed79 Server clock: the market's time from the gateway, not the computer's clock (#422) |
+| `src/window/shell/app-tabs.ts` | a2264f08 New tab menu on +, desk symbol picks, quote list watchlists<br>8f5395af Screen tabs: a tab kind for whole-window views (Scalping Desk, Themes)<br>4e05f17a App errors: a closing chart keeps its last colours instead of a stale read, closing a tab missing from the list is safe, crash reports keep macOS/Linux frame names and a loop's app code | 507c8285 New tab menu on "+", desk symbol picks, quote list watchlists |
+| `src/window/shell/tabs.ts` | 1de29c68 Scalping Desk: chart windows are chart tabs' charts<br>8f5395af Screen tabs: a tab kind for whole-window views (Scalping Desk, Themes)<br>e66cce11 Script Lab: split the pinned test data in and out of sample | 9e9f3d29 Scalping Desk: chart windows are chart tabs' charts |
+| `src/window/strategy-tester/EquityChart.tsx` | 8cb9f031 Exports: saved to the downloads folder with a File downloaded toast; fast ISO chart data export<br>838e805f Sync upstream e16ec73..02129eb0: French as a complete language (dictionary, glossary, number/date/price formats), the right-to-left pseudo-language and mirroring helpers, plurals and senses checked per language, the catalog as the single completeness gate (static-text test folded into it). Fork ports: the DataTab and sample-provider texts entered the catalog (i18n:extract) and the zh-Hans / zh-Hant / fr dictionaries, the synthetic headline is built through translateWith instead of a joined string.<br>b0358d74 Sync upstream 7db4d6f..e16ec73: theme tokens across the UI, plurals as whole phrases, the alerts Log as a history, missed web alerts replayed on the next visit, the window signing its alert rules with the drawing points. Fork ports: the DataTab texts re-inserted into the zh dictionaries. | 8e67fdab Exports: saved to the downloads folder with a "File downloaded" toast on the desktop; fast ISO chart data export (#369) |
+| `src/window/trading/AccountManager.tsx` | 6f7b759d Trading: a hedging account's positions each on their own chart line<br>13ef67ce Broker pages: a broker plugin adds its own account manager tabs, such as Holdings<br>1c7f4182 Order ticket: quantity in money / % balance, Extra settings with time in force (#346, #349) | ba3c6afe Trading: a hedging account's positions each on their own chart line (#446) |
+| `src/window/trading/OrderPresets.tsx` | bb9c394b Trading: order price rules in the ticket and on dragged lines; stop limit one tick beyond its stop<br>6b3727cc Broker plugins: product types, lot sizing, state refresh, stale symbols<br>478f1f2a Sync upstream 48ad255..2f607251 (v0.4.23): the plugin system — broker plugins and the account manager (#315), the plugin host with a Plugins settings tab, data plugins, the Interactive Brokers plugin (#317) and the MetaTrader 5 plugin (#316) with the plugin catalog and protocol; the focused chart's bid/ask asked from the connected broker; OakScript editor profiler mode (#312), script logs (#323) and a More menu (#324); agent tools for the assistant model v3 (notes, journal summary, trade files, indicator help texts); dev builds record assistant file attachments; panel seams; screener usage statistics; seconds charts skip the tail refresh while the market is closed; CI on Node 24; the 0.4.23 version bump (lightweight-charts-indicators 0.24.0). | c02312db Trading: order price rules in the ticket and on dragged lines; stop limit one tick beyond its stop (#370) |
+
+### C — Intentional fork changes (7 files)
+
+| File | Our commits touching it | Upstream origin (last commit) |
+|---|---|---|
+| `.env.example` | 58dd7187 OpenAlgo desktop block in .env.example<br>c19e5ccb Cherry-pick origin/main gateway market API v2 (e97db81)<br>92e64101 OpenAlgo credentials via local .env (no committed secrets) | ca5da6a0 Move data access to the gateway market API v2 |
+| `.gitignore` | 478f1f2a Sync upstream 48ad255..2f607251 (v0.4.23): the plugin system — broker plugins and the account manager (#315), the plugin host with a Plugins settings tab, data plugins, the Interactive Brokers plugin (#317) and the MetaTrader 5 plugin (#316) with the plugin catalog and protocol; the focused chart's bid/ask asked from the connected broker; OakScript editor profiler mode (#312), script logs (#323) and a More menu (#324); agent tools for the assistant model v3 (notes, journal summary, trade files, indicator help texts); dev builds record assistant file attachments; panel seams; screener usage statistics; seconds charts skip the tail refresh while the market is closed; CI on Node 24; the 0.4.23 version bump (lightweight-charts-indicators 0.24.0).<br>d00b5491 gitignore the OpenCode skill folder (.opencode/)<br>594dd54a gitignore the personal indicators/ backup folder | c184cc1b MetaTrader 5 plugin (#316) |
+| `AGENTS.md` | 4ede128f Scalping Desk: chart window times in the charts' time zone, no library logo<br>b475c3cd Add confirmation rule and upstream issue records for plugin notifications<br>9f51f774 Refine upstream conflict policy: adopt upstream enhancements, port fork extras forward | d8fedfc9 Scalping Desk: chart window times in the charts' time zone, no library logo |
+| `README.md` | bac4a7e6 README: point tvscreener users to the screener tools<br>3349e8f6 Tick charts on the app's own data for real-time accounts; scripts read tick timeframes<br>ddd0a52e Website and README: live data is a paid plan at $10 a month, cancel any time, free during the beta until 31/12/2026 | c291e476 README: point tvscreener users to the screener tools |
+| `package.json` | 92ca82ac OpenTrader 0.6.2<br>d6ec219c Chart library 5.4.0<br>7a332753 Honor declared script scale and support yloc.pane drawings | 70f2c178 OpenTrader 0.6.2 |
+| `src-tauri/tauri.conf.json` | 92ca82ac OpenTrader 0.6.2<br>a127e1fc OpenTrader 0.6.1<br>ab6bbc28 OpenTrader 0.6.0 | 70f2c178 OpenTrader 0.6.2 |
+| `vite.config.ts` | a578a2c0 Scripts: confirm inputs when a script is added, Reset points… (Pine confirm)<br>53f5a110 Workers that fail to start: reported apart, started again, reload offered on a new web build<br>746ddbd3 Embeddable chart: show an OpenTrader chart on another website | 66397bb4 Scripts: confirm inputs when a script is added, Reset points… (Pine confirm) |
 
 ### D — Deletions (1 files)
 
 | File | Our commits touching it | Upstream origin (last commit) |
 |---|---|---|
-| `src/window/right-rail/watchlist/__tests__/format.test.ts` | — | 37bf5dd1 Watchlist and details: prices on the symbol's tick size (#319) |
+| `src/window/right-rail/watchlist/__tests__/format.test.ts` | — | a4346dcf Watchlist and details: prices on the symbol's tick size (#319) |
 
 ## Why the differences exist
 
-- Your fork has a **different git root** and was synced in periodic batches, not as a normal fork. Many upstream features arrived under fork-port commit messages, so a naive subject/patch-id comparison calls them 'missing' even though they are present.
-- Conflict policy is by **what the change does**, not commit age. Where our version is genuinely newer or fork-specific (tick charts, alerts, exports, point value, OpenAlgo code), we kept ours — the upstream commit is listed in the table for reference. Where upstream later enhanced or fixed something we had implemented locally, we took theirs and ported our extras forward (e.g. our `643ba2b7` DOM depth fix was replaced by upstream `a8a78a4b` and the plugin adapted to `broker.depth`). A superseded commit that conflicts everywhere is dropped only after verifying its functionality is already present.
-- Fork-only files are the OpenAlgo plugin, the app-side plugin host, the OpenAlgo data provider, the binding fallback and the fork's own docs/tests/settings tabs.
+- Your fork has a **different git root** and was synced in periodic batches, not as a normal fork. Many upstream features arrived under fork-port commit messages, so a naive subject/patch-id comparison calls them 'missing' when their code is present.
+- Conflict policy is by **what the change does**, not commit age. Where our version is genuinely newer or fork-specific (tick charts, alerts, exports, point value, OpenAlgo code), we kept ours; where upstream fixed the same thing later, we took upstream's version and ported our extras forward.
+- Fork-only files are the broker plugins, the app-side plugin host, the OpenAlgo/imported-series data providers, the binding fallback, the web-build helpers and the fork's own docs/tests/settings tabs.
+- i18n conflicts are resolved by taking upstream's keys/line references and restoring the fork's own translations and fork-only keys; the catalog test is the completeness gate.
 
-## Our commits since the 0.4.28 base
+## Our commits since the last overview (6628113c, 90 commits)
 
-- **51af2c05** Audit upstream parity: add missing features, drop superseded assistant files, refresh i18n (11 files)
-- **73b241ad** Chart links: symbol from address, opentrader://chart, tab menu Copy link (6 files)
-- **6398fd95** Plugin bar grid: a bar shared by two sessions counted once, new plugin info without a restart (1 files)
-- **dea16a16** AI assistant panel: chat with an OpenAI-compatible model that runs the app's tools (4 files)
-- **52b718a8** Quote change against previous close; watchlist upload reads files as the reference app (8 files)
-- **2e92d1f3** Refresh i18n for far-date window and Replay broker entry points (1 files)
-- **7b6bfc76** Replay Trading: broker entry points (14 files)
-- **d678830a** Sync followers load a window of bars around a far date (4 files)
-- **ce31815a** Refresh i18n catalog and dictionaries for all adopted upstream features (8 files)
-- **221bbc0e** MT5 plugin 0.1.5, 0.1.6 and 0.1.7 in the catalog (1 files)
-- **a0d11d4d** Symbol search: exchange-qualified matches; data plugin CFDs, futures and funds keep their type (7 files)
-- **6d7c5b6e** Bar Replay: 1-tick updates on second, minute and hour charts of symbols with ticks (3 files)
-- **9a6b64a7** Bar Replay on tick charts: the ticks after the replay time revealed one at a time (12 files)
-- **fd7a040e** Tick charts for data plugins with ticks; OakScript Logs panel start date and heavy script warning (45 files)
-- **f8cc5a8c** MT5 plugin 0.1.4: the order book in the DOM (4 files)
-- **29bbfb30** IBKR plugin 0.1.4 in the catalog (2 files)
-- **8cb9f031** Exports: saved to the downloads folder with a File downloaded toast; fast ISO chart data export (32 files)
-- **b99d52a8** Legend: width modes on narrow charts (9 files)
-- **6af2f866** Studies legend: Object tree order, buttons on the title's line, values on one line (6 files)
-- **1e9b76f4** OpenTrader 0.4.29 version bump (drawing ref kept at v0.10.1 for the fork) (5 files)
-- **1085fca3** OpenAlgo 0.1.27: send broker.depth snapshots on upstream's protocol (6 files)
-- **f258635b** Adapt OpenAlgo plugin to upstream's broker.depth protocol (16 files)
-- **b7362fbe** DOM: price step grouping and the Show prices settings hide rows without size (12 files)
-- **451d8a07** DOM: the broker's order book in the bid / ask size cells, their meters and the totals (20 files)
-- **58cb0786** Data plugins: restored charts and watchlists wait for a plugin still starting (4 files)
-- **bb9c394b** Trading: order price rules in the ticket and on dragged lines; stop limit one tick beyond its stop (23 files)
-- **373db8ae** Trading lines: order lines drag with a broker plugin, project order dragged by its label (3 files)
-- **84c88327** Rename fixed upstream issue drafts with fixed_ prefix (7 files)
-- **643ba2b7** Show the broker's five-level book in the DOM ladder (14 files)
-- **c348c6f2** OpenAlgo 0.1.25: subscribe to the five-level depth stream (real bid / ask) (6 files)
-- **a0b7fbc7** OpenAlgo 0.1.24: close a single position instead of all of them (2 files)
-- **edf01da7** OpenAlgo 0.1.23: map stop orders to OpenAlgo's SL / SL-M pricetypes (2 files)
-- **b99ab708** OpenAlgo 0.1.22: drop the unsupported `validity` field from place/modify order (3 files)
-- **44a1842f** OpenAlgo: TODO for configurable pollInterval (Option B) (1 files)
-- **c2ec7b4f** OpenAlgo 0.1.21: per-category file logging an AI agent can read (2 files)
-- **658b6b1e** Revert "Shorten the frontend TickerInfo cache from 60 minutes to 5" (1 files)
-- **7b37856e** Shorten the frontend TickerInfo cache from 60 minutes to 5 (1 files)
-- **82351064** OpenAlgo 0.1.20: Symbol Info "Type" for options (CE/PE) (2 files)
-- **d70f420c** OpenAlgo 0.1.19: day charts come from the D endpoint, and history waits out a cold call (4 files)
-- **96fbbef1** OpenAlgo 0.1.18: a bodyless GET declares no body type, a tick pushes at once, a rate limit is retried (12 files)
+- 13cd9238 Tests: keep fork-only broker/data-source/drawing-image keys local to the computer
+- 92ca82ac OpenTrader 0.6.2
+- d6ec219c Chart library 5.4.0
+- f7ff861c Collapsed pane shows its legend only
+- e30610f8 Web demo: no alerts
+- 17a176e7 Keep the mouse's crosshair through live bars
+- 22ca1ed7 Startup splash: spinning wheel, stays up until the charts have their bars
+- e2e8e97e Web demo: no Community, sign-in, account sync or live stream
+- ff80d892 Account sync: fix lost changes, account switches, races and limits
+- 7a332753 Honor declared script scale and support yloc.pane drawings
+- 327ce30e Bindings: themes commands/types, level 1 commands, quote exchanges (fork fallback)
+- d24e009e Account sync for settings, watchlists, layouts, drawings, scripts and alerts
+- a127e1fc OpenTrader 0.6.1
+- fd9de9ae Community website: a picture without a chart has no snapshot caption
+- c458d6d1 Community: an Announcements section for the project's news
+- 4f32c2fd OakScript 0.26.4: API examples read the bar time in ms with c.get(time)
+- 9d49aa99 Community: the posting API's posts can carry a picture
+- ab6bbc28 OpenTrader 0.6.0
+- f7511578 Scalping Desk: a chart window resizes from its corners
+- 1de29c68 Scalping Desk: chart windows are chart tabs' charts
+- f19fafee Scalping Desk: exchanges of the best bid and ask, a grid, window icons; tab icon aligned
+- a2264f08 New tab menu on +, desk symbol picks, quote list watchlists
+- 17ec247d Themes: folding categories, resizable columns and a heatmap
+- 0df5dc41 Scalping Desk and Themes: their texts in the catalog and the six languages
+- 2100d50f Themes screen: business groups, companies by purity and the companies that move together
+- 4ede128f Scalping Desk: chart window times in the charts' time zone, no library logo
+- e2d21c62 Scalping Desk: level 1 windows on a free desk, and their feed
+- 8f5395af Screen tabs: a tab kind for whole-window views (Scalping Desk, Themes)
+- 885bfb0b Quiet indicator/watchlist sends; remote poll only with a URL
+- ad742af7 OpenTrader 0.5.10
+- 186a004b Imported series: trading hours for future bars and built bars
+- 2375ba64 OakScript: linefill.new() works in the release build
+- 2eb71030 Scripts: custom studies cost less on a live chart
+- 505e1624 OpenTrader 0.5.9
+- 1160d522 Fix token refresh subscriptions and disjoint BSE 52W sections
+- d4702ade Add BSE watchlists to Zerodha core plugin
+- c151c299 Drawings: a measure ruler goes with a symbol or interval change
+- 4bb428c7 OpenTrader 0.5.8
+- ae023480 Add NSE official charting API data plugin
+- 90d57756 Restore fork translations in i18n catalog and dictionaries
+- 14d01f39 Drawings: keep LF line endings in the #447 files
+- b6d982fd Drawings: favorite tools and hotkeys work with the drawing panel collapsed
+- 6f7b759d Trading: a hedging account's positions each on their own chart line
+- 94c9a01c Script Lab: optimise a strategy's inputs
+- 9fdf5d82 Script Lab: repaint and lookahead check
+- f675ce6d Script Lab: run a strategy over a symbol list
+- e66cce11 Script Lab: split the pinned test data in and out of sample
+- 8010ba12 Community: an ordered list keeps its numbers across blank lines and starts from its first number
+- 142dbc25 Website: Docs menu in the header (Script API reference, plugin setup guides, Report a problem)
+- 8a267811 Website: Script API reference in the Features menu and the footer of every page
+- 596b1199 Website: script API reference page, generated from oakscriptjs (oakscriptjs 0.26.2)
+- 129c336f oakscriptjs 0.26.0, lightweight-charts-indicators 0.28.1: script API fixes
+- 7bc312fd Symbol search: a row that comes to sit under the resting mouse is not selected, only a moved pointer picks a row (typing IWM selected IWMI)
+- c9a62c0b Script editor: API documentation on hover, completion and parameter hints
+- 4e05f17a App errors: a closing chart keeps its last colours instead of a stale read, closing a tab missing from the list is safe, crash reports keep macOS/Linux frame names and a loop's app code
+- 86c8e669 Add authtoken as alternative broker credential
+- b04075d7 Restore fork translations in i18n catalog and dictionaries
+- 5a6b6aa3 OpenTrader 0.5.7
+- 11ca5683 Side panels: a collapse / expand tab on the edge next to the chart
+- 3b359241 Script Lab: a tab for developing strategies and indicators
+- 2613df9d App update: MSI copies install with the admin prompt, an install that did not take is reported
+- b450e3f7 Price axis: the crosshair label is drawn over the last-price and countdown label
+- dbd970c2 OpenTrader 0.5.6
+- d9de3692 Nightly release: a backup schedule and a catch-up dispatch when GitHub drops the nightly run; replay link test no longer races the catch-up poll
+- c6e56599 Agent watchlist tools: move_in_watchlist reorders symbols, add_to_watchlist adds at the top
+- c97a2d35 Add expiry-bar colour option to Monthly Levels and drop CustomOne sample script
+- 54add819 Bindings for PluginTrade fields and refreshed i18n catalog
+- 013585f9 Combine NSE event feeds, group multi-purpose symbols
+- bc5ad374 Layout sync: a chart scrolled past its newest bar moves the other charts instead of stretching them
+- 2e86c7bd Tests: the strategies' and the shared chart-context run keys leave the clock out
+- e284d653 User scripts and strategies: no endless recalculation from the clock in the chart context
+- 88fa6c88 Nightly release at 03:54 UTC instead of 04:00: GitHub drops scheduled runs at the start of an hour under load (02/12/2026 run never started)
+- 741c54c3 Bar Replay across windows: tabs synced with a colour whose group has "Bar replay" on share one replay
+- 4f058def Bar Replay: no countdown to bar close on a chart in replay (the wall clock counted down a past bar)
+- a76e21df OpenTrader 0.5.5
+- 8342213a Layouts: autosave no longer loops until 'Maximum call stack size exceeded'
+- 9adc1e84 Bar Replay: a long scroll-back of older bars no longer throws 'Maximum call stack size exceeded'
+- 5ab9bd31 Watchlist: the space under the last row opens the row menu without its symbol items (add a section or a symbol at the end), instead of adding a section on a click
+- 11da7091 i18n: catalog places refreshed (watchlist Add section space)
+- 560f9fc4 Watchlist: a click in the space under the last row adds a section at the end of the list
+- 23449c3f Drawings: Elliott wave labels can be grabbed; a hidden wave line no longer takes the mouse
+- 73b2d0bc Watchlist: an imported series' new last bar shows as soon as it is imported or synced
+- 178b6f10 Community: private ideas kept in the app, on any symbol, without an account
+- 3cadfe5b Plugin quotes: sent to the windows the newest per symbol every 16 ms, as the market stream's
+- 92a8cec2 Clean up zerodhaenctoken_core docs and dead code
+- 81a808d0 Make credentials broker-owned, bump plugin to 0.8.0
+- a1190829 Share BROWSER_UA from a neutral module
+- d763b28e Studies: no endless recalculation from the clock in the chart context
+- 32ab51b1 Plugin test suites: clean up throwaway cache folders on exit
+- b108d7e5 Generalize core over broker wire ids, add NSE 52-week-high and session bands
 
 
 ## Work streams — what we added and why
 
-### 1. OpenAlgo plugin (fork-only, `plugins/openalgo/**`, v0.1.18 → v0.1.27)
-Added the whole broker plugin: `plugin.py`, manifest, `build.py`, a fake deployment and a 44-test regression suite
-(`tests/`). Why: the fork trades through a self-hosted OpenAlgo deployment. Each release added a live-verified fix:
-- **0.1.18** — honest fake server, tick push, rate-limit retry, bodyless-GET fix.
-- **0.1.19** — day charts from the `D` endpoint; 55 s history timeout for the deployment's cold first call.
-- **0.1.20–0.1.23** — option CE/PE "Type", stop `SL`/`SL-M` mapping, drop unsupported `validity`, close one position.
-- **0.1.21** — per-category file logs (`openalgo-api.log`, `openalgo-ws.log`) so history fan-out is observable.
-- **0.1.25** — subscribe mode 3 with `depth: 5`; real bid/ask from the book instead of a tick-size spread.
-- **0.1.26** — forward the full five-level book.
-- **0.1.27** — send `broker.depth` snapshots on upstream's protocol (separate from `broker.quote`).
+### 1. Broker plugins (fork-only)
+- **OpenAlgo 0.1.30** (`plugins/openalgo/**`): self-hosted broker deployment. Highlights: 0.1.18 honest fake and rate-limit retry, 0.1.19 day charts from the `D` endpoint, 0.1.20–0.1.27 option CE/PE Type, SL/SL-M mapping, five-level depth on upstream's `broker.depth` protocol, 0.1.28 Plugin API 3 password setting and per-plugin data folder, 0.1.30 API 12 clock, continuous futures, toasts and clean bars.
+- **Zerodha enctoken core 0.9.1** (`plugins/zerodhaenctoken_core/**`): BSE watchlists, token refresh subscriptions and disjoint 52-week sections.
+- **NSE official charting API** (`plugins/nse_api/**`): fork-only data plugin.
 
-### 2. Broker depth / DOM ladder (`src-tauri/src/plugins/broker.rs`, `src/data/trading/*`, `src/window/trading/*`)
-Why: the DOM tab showed prices but no quantities. We first implemented a fork-local `depth` field inside
-`broker.quote` (`643ba2b7`), then **replaced it with upstream's canonical protocol** (`451d8a07`, `f258635b`):
-- Rust `BrokerDepth { ticker, snapshot, bids, asks }`, `DepthLevel`, `broker.depth` event, `broker_watch_depth` command.
-- Frontend `depth-book.ts` (apply snapshot/delta), `pluginBroker.depth()` / `watchDepth()`.
-- `DomPanel.tsx` + `dom-ladder.ts` render sizes, meters, totals; `b7362fbe` added price-step grouping and
-  "Show prices" settings.
-- `plugins/PROTOCOL.md` documents the optional book for other plugins.
-- `src/bindings-fallback.ts` / `src/bindings.ts` were maintained by hand (upstream generates them; no Rust toolchain here).
+### 2. Broker depth / DOM ladder
+Why: the DOM tab showed prices but no quantities. We first implemented a fork-local `depth` field inside `broker.quote`, then replaced it with upstream's canonical `BrokerDepth` / `broker.depth` protocol. Frontend `depth-book.ts`, `DomPanel.tsx` and `dom-ladder.ts` render sizes, meters and totals; `plugins/PROTOCOL.md` documents the optional book. `src/bindings-fallback.ts` is maintained by hand — upstream generates its bindings and there is no `cargo` in this shell.
 
-### 3. Upstream sync 0.4.28 → 0.4.29 + all remaining commits
-Why: keep the fork on current upstream while keeping our extras. Adopted by cherry-pick (PR refs stripped per AGENTS.md):
-- #370 order-line drag + ticket price rules, #371 restored charts wait for a starting plugin (plus its follow-up: settings before subscriptions, watchlists of a plugin starting with the app),
-- #367/#368 studies legend, #369 downloads-folder exports, #372/#374 DOM book and grouping,
-- #375–#378 MT5/IBKR catalog, tick charts, tick-based Bar Replay, #331 symbol search,
-- #379 Plugin API 3 (password settings, conditional settings, plugin data folder, prompts) and #380 per-capability plugin on/off switches; IBKR 0.3.0.
-- Plugin API 4 (#381): data plugins send ready-made watchlists (our OpenAlgo plugin still speaks API 3; older-version plugins keep working).
-- #384: broker plugins add their own account-manager tabs (e.g. Holdings); #382/#383/#385/#386/#387 fixed earlier; Plugin API 5/6 for events, extra series, watchlists.
-- plus earlier pre-base commits that were genuinely missing: #310 far-date window, #156 Replay broker buttons,
-  #325 OakScript Logs start date, #340 plugin bar grid test, #350 chart links.
-Where our version was newer (point value #345, tick-size watchlist #319, plugin intervals #318, alerts, etc.),
-we kept ours — those files still differ from upstream tip but contain the same feature in a newer form.
+### 3. Upstream sync 0.5.7 → 0.6.2
+Cherry-picked every upstream commit in chronological order with PR references stripped: Script Lab fixes, library bumps (oakscriptjs 0.26.4, lightweight-charts indicators 0.28.1, lightweight-charts 5.4.0), custom-script CPU work (#448), `linefill.new()` (#449), imported-series trading hours (#450), drawing scale (#452), crosshair (#453), Scalping Desk and Themes screens, account sync, Community announcements/pictures, web-demo scope changes and version bumps 0.5.8 → 0.6.2. Two upstream merge commits applied as no-ops and were skipped.
 
 ### 4. Version / packaging
-Why: `1e9b76f4` bumped `package.json`, `package-lock.json`, `Cargo.toml`, `Cargo.lock`, `tauri.conf.json` to 0.4.29
-so the built exe reports the right version and the updater stops offering an older upstream release. `drawingRef`
-was first left at `v0.10.1` to match the sibling checkout, then updated to `v0.11.1` once that checkout was moved to
-the same tag and the whole suite was re-run green — the rule now is to bump library versions together with upstream
-syncs, not leave them behind.
+`package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json` were bumped together to 0.6.2 so the exe reports the right version and the updater does not offer an upstream release that would replace the fork. Library versions follow upstream syncs; `drawingRef` matches the sibling checkout used by CI.
 
 ### 5. i18n (`src/i18n/**`)
-Why: every new UI text must be in the catalog and all six dictionaries (tests enforce it). The catalog was
-regenerated with `npm run i18n:extract`, dictionaries merged from upstream plus the fork's own translated texts,
-then pruned with `npm run i18n:prune`. Files like `AboutTab.tsx` also carry intentional fork text changes
-(sponsor removal).
+Every new UI text is in the catalog and all six dictionaries (the catalog test enforces it). Conflicts during sync were resolved by taking upstream's keys and source locations, then restoring the fork's own translations and fork-only keys (`Restore fork translations` commits).
 
-### 6. Fork-only app code
-Why: `src/data/providers/openalgo.ts`, `src-tauri/crates/core/src/data/provider/openalgo.rs`,
-`src/data/broker-credentials.ts`, `src/data/sources/**`, `src/bindings-fallback.ts`, the DataTab settings page,
-web-build helpers (`*.bat`, `deploy-web.yml`), and fork docs/tests are all ours — upstream has no equivalent.
+### 6. Fork-only app code and local adaptations
+`src/data/providers/openalgo.ts`, `src/data/broker-credentials.ts`, `src/data/drawing-images-web.ts`, `src/data/sources/**`, the DataTab settings page, `src/bindings-fallback.ts`, web-build helpers (`*.bat`, `deploy-web.yml`), the Desk screen's `defaultSymbol()` (upstream exports `DEFAULT_SYMBOL`), and the cloud-sync key test's fork-only keys (`ot:broker:`, `ot:data-source`, `ot:drawing-image:`).
 
 ### 7. Issue drafts (`issues/**`)
-Why: record upstream-worthy findings. `fixed_*` = confirmed fixed upstream (with commit/PR noted in the file);
-`hidden-studies-still-fetch-bars.md` and `watchlist-mini-chart-history-fanout.md` are still open upstream drafts.
-`openalgo-plugin-changes-0.1.1-0.1.8.md` documents the live protocol facts the plugin relies on.
+`fixed_*` = confirmed fixed upstream, with the commit and outcome noted in the file (including #448 and the oakscriptJS guide request #220). Unfiled drafts remain as working notes: volume slicer, volume indicator source symbol, linefill private field, generic script primitive channel, visible price-range builtins, and the script CPU analysis.
 
 ## Verification status
 - `npx tsc --noEmit -p tsconfig.json` — clean
-- `npx vitest run` — 201 files / 2164 tests passed
-- `python plugins/openalgo/tests/run_all.py` — 44 tests passed
-- Live GOLD probe: `broker.depth` snapshot with 5 real bid/ask levels and quantities
+- `npx vitest run` — 261 files / 2563 tests passed
+- `python plugins/openalgo/tests/run_all.py` — 61 tests passed
 - Rust compile not run locally (no `cargo` in this shell); CI compiles on push
