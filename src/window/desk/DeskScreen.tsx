@@ -20,7 +20,7 @@ import { realtimeActive } from "../../data/paid/plan";
 import type { ScreenHost } from "../screens/ScreenTabView";
 import { claimPanes, setScreenChartFocused } from "../screens/screen-charts";
 import type { LinkColor } from "../shell/tab-linking";
-import { DEFAULT_SYMBOL, makeTab, newPaneId, type PaneChart } from "../shell/tabs";
+import { defaultSymbol, makeTab, newPaneId, type PaneChart } from "../shell/tabs";
 import type { DeskState, DeskWindow, DeskWindowKind } from "./desk-state";
 import { added, closed, deskSymbols, duplicated, placed, raised, tiled, withDrawingsClosed, withLink, withPanes, withRow, withSymbol, withWatchlist, withoutRow } from "./desk-actions";
 import { watchlistStore } from "../../data/watchlist-store";
@@ -89,7 +89,7 @@ export default function DeskScreen(props: DeskScreenProps) {
     if (!charts) return;
     const claims = props.state.windows
       .filter((w) => w.kind === "chart")
-      .map((w) => ({ id: w.id, pane: w.pane, symbol: shown(w) ?? DEFAULT_SYMBOL, interval: w.interval ?? "1" }));
+      .map((w) => ({ id: w.id, pane: w.pane, symbol: shown(w) ?? defaultSymbol(), interval: w.interval ?? "1" }));
     const r = claimPanes(props.panes, props.activePane, claims, (seed) => makeTab({ symbol: seed.symbol, interval: seed.interval, session: "ETH" }).panes[0], newPaneId);
     if (!r.changed && !Object.keys(r.assign).length) return;
     const assigned = Object.keys(r.assign).length > 0;
@@ -184,7 +184,7 @@ export default function DeskScreen(props: DeskScreenProps) {
   };
   const add = (kind: DeskWindowKind) => {
     const like = active() ? windowOf(active()!) : undefined;
-    const symbol = (like && shown(like)) ?? props.state.windows.map(shown).find((s) => !!s) ?? DEFAULT_SYMBOL;
+    const symbol = (like && shown(like)) ?? props.state.windows.map(shown).find((s) => !!s) ?? defaultSymbol();
     const next = added(props.state, kind, room().w, like, symbol);
     props.onChange(next);
     setActive(next.windows[next.windows.length - 1].id);
