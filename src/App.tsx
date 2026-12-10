@@ -930,6 +930,8 @@ function App() {
           onActivate={appTabs.activateTab}
           onClose={appTabs.closeTab}
           onNewTab={appTabs.newTab}
+          onNewLabTab={appTabs.newLabTab}
+          onNewScreenTab={appTabs.newScreenTab}
           onReorder={appTabs.reorderTab}
           onDuplicate={appTabs.duplicateTab}
           onCloseOthers={appTabs.closeOthers}
@@ -951,8 +953,6 @@ function App() {
         <TabPanelActions
           onOpenAppSettings={() => setAppSettingsTab("general")}
           onNewTab={appTabs.newTab}
-          onNewLabTab={appTabs.newLabTab}
-          onNewScreenTab={appTabs.newScreenTab}
           reopenLabel={reopenLabel()}
           onReopen={() => void appTabs.reopenClosed()}
           themeSetting={themeSetting()}
