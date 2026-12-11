@@ -1,6 +1,6 @@
 /** The OakScript bridge: strategy() properties, chart context, script bar times and a small script run end to end. */
 import { describe, expect, it } from "vitest";
-import { strategy } from "oakscriptjs/script";
+import { close, strategy } from "oakscriptjs/script";
 import type { StrategyProperties as ScriptStrategyProperties } from "oakscriptjs/script";
 import { localToUtc } from "../../data/session/zone";
 import { brokerProperties, chartWithSymbols, restoreTimes, runOakScriptStrategy, scriptBars, symbolOf } from "../oakscript";
