@@ -58,7 +58,7 @@ def _ipv4_first_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
 
 socket.getaddrinfo = _ipv4_first_getaddrinfo
 
-PLUGIN_VERSION = "0.9.1"
+PLUGIN_VERSION = "0.9.3"
 # Plugin API 12: 3 = password settings / data folder / prompts / provides, 4 = data.watchlists,
 # 5 = data.events, 6 = extra series (OI) and instrument values (fields), 7 = broker pages (Holdings),
 # 8 = data.symbolInfoChanged, plugin.toast and data.scripts, 9 = tradeTicker (continuous futures),
@@ -125,7 +125,7 @@ TOAST_POSITIONS = ("top-left", "top-center", "top-right", "bottom-left", "bottom
 
 # Regular session in the market's clock. Indices follow their cash segment.
 SESSIONS = {
-    "NSE": "0915-1530", "BSE": "0915-1530", "NFO": "0915-1540", "BFO": "0915-1530",
+    "NSE": "0915-1530", "BSE": "0915-1530", "NFO": "0915-1545", "BFO": "0915-1545",
     "NCO": "0915-1530", "CDS": "0900-1700", "BCD": "0900-1700",
     "MCX": "0900-2330", "GLOBAL_INDEX": "0000-2359:23456",
 }

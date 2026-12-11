@@ -358,11 +358,12 @@ class PluginApi7(unittest.TestCase):
             self.assertEqual(manifest["api"], 12)
         self.assertEqual(plugin.API, 12)
 
-    def test_nfo_session_runs_to_1540(self):
+    def test_fno_session_runs_to_1545(self):
         fake = fake_kite.FakeKite()
         try:
             source = harness.make_source(fake)
-            self.assertEqual(source.symbol_info("NFO:NIFTY25NOVFUT")["session"], "0915-1540")
+            self.assertEqual(source.symbol_info("NFO:NIFTY25NOVFUT")["session"], "0915-1545")
+            self.assertEqual(plugin.SESSIONS["BFO"], "0915-1545")  # BFO F&O same as NFO
             self.assertEqual(source.symbol_info("NSE:RELIANCE")["session"], "0915-1530")
         finally:
             fake.close()
