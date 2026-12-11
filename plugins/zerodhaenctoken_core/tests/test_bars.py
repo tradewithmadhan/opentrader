@@ -221,6 +221,62 @@ class Events(unittest.TestCase):
         finally:
             fake.close()
 
+    def test_intraday_oi_uses_the_requested_timeframes_day_stats(self):
+        fake = fake_kite.FakeKite()
+        try:
+            source = harness.make_source(fake)
+            app = harness.make_plugin(source)
+            source.instruments.ensure()
+            base = midnight("2026-10-05")  # a Monday
+            minutes = [9 * 60 + 15, 9 * 60 + 20, 9 * 60 + 25, 9 * 60 + 30]
+            ois = [100, 150, 120, 130]
+
+            def rows(interval, frm, to):
+                self.assertEqual(interval, "5minute")
+                return [[datetime.fromtimestamp(base + m * 60, IST).strftime("%Y-%m-%dT%H:%M:%S+0530"),
+                         1.0, 1.0, 1.0, 1.0, 1.0, oi] for m, oi in zip(minutes, ois)]
+
+            fake.history_rows = rows
+            answer = app.handle("data.bars", {"ticker": "NFO:NIFTY25NOVFUT_OI", "resolution": "5",
+                                              "from": base, "to": base + 8 * 3600, "countBack": 10})
+            bars = answer["bars"]
+            self.assertEqual(len(bars), 4)
+            for i, (bar, oi) in enumerate(zip(bars, ois)):
+                self.assertEqual(len(bar), 6)
+                self.assertEqual(bar[0], base + minutes[i] * 60)
+                self.assertEqual(bar[1], 100)  # first OI of the day
+                self.assertEqual(bar[2], 150)  # highest OI of the day
+                self.assertEqual(bar[3], 100)  # lowest OI of the day
+                self.assertEqual(bar[4], oi)   # this bar's OI
+                self.assertEqual(bar[5], 130)  # last OI of the day, not a sum
+        finally:
+            fake.close()
+
+    def test_daily_oi_bar_is_unchanged(self):
+        fake = fake_kite.FakeKite()
+        try:
+            source = harness.make_source(fake)
+            app = harness.make_plugin(source)
+            source.instruments.ensure()
+            ois = [1000, 1001]
+
+            def rows(interval, frm, to):
+                self.assertEqual(interval, "day")
+                return [[f"2026-10-{5 + i:02d}T00:00:00+0530", 1.0, 1.0, 1.0, 1.0, 1.0, oi]
+                        for i, oi in enumerate(ois)]
+
+            fake.history_rows = rows
+            answer = app.handle("data.bars", {"ticker": "NFO:NIFTY25NOVFUT_OI", "resolution": "1D",
+                                              "from": midnight("2026-10-05"),
+                                              "to": midnight("2026-10-06") + 86399, "countBack": 10})
+            bars = answer["bars"]
+            self.assertEqual(len(bars), 2)
+            for bar, oi in zip(bars, ois):
+                self.assertEqual(len(bar), 5)
+                self.assertEqual(bar[1:], [oi] * 4)
+        finally:
+            fake.close()
+
 
 class FullDaily(unittest.TestCase):
     def test_a_wide_daily_request_fetches_all_pages(self):

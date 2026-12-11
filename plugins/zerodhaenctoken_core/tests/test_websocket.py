@@ -170,6 +170,26 @@ class Stream(unittest.TestCase):
         self.assertEqual(bars[0][4], 12345)
         self.assertEqual(self.fake.count(path), before, "the OI refresh needs no second history call")
 
+    def test_intraday_oi_forming_bar_uses_day_stats_from_the_ticks(self):
+        ticker = "NFO:NIFTY25NOVFUT_OI"
+        self.source.set_subscriptions([ticker])
+        token = self.source.instruments.row("NFO:NIFTY25NOVFUT")["token"]
+        self.fake.ws.push_ticks([fake_kite.FakeWs.packet_full(token, 250.0, oi=100),
+                                 fake_kite.FakeWs.packet_full(token, 250.0, oi=150)])
+        self.assertTrue(harness.wait_until(
+            lambda: self.source.quotes.get(ticker, {}).get("oi_live", {}).get("5"), 3.0))
+        state = self.source.quotes[ticker]["oi_live"]["5"]
+        self.assertEqual(state["first"], 100)
+        self.assertEqual(state["high"], 150)
+        self.assertEqual(state["low"], 100)
+        self.assertEqual(state["last"], 150)
+        self.assertEqual(state["close"], 150)
+        now = int(time.time())
+        bars = self.source._live_bar(ticker, "5", 0, now + 60, 1)
+        self.assertEqual(len(bars), 1)
+        self.assertEqual(len(bars[0]), 6)
+        self.assertEqual(bars[0][1:], [100, 150, 100, 150, 150])
+
     def test_customone_series_answer_has_five_values_on_the_base_grid(self):
         ticker = "NSE_INDEX:NIFTY_CUSTOMONE"
         now = int(time.time())

@@ -244,8 +244,11 @@ The plugin speaks **API 12** and uses the upstream features adopted in this fork
   API; add them in `events_for()` when you have a source. Events are fetched in 3-year chunks, cached per day and
   logged.
 - **Extra series** (API 6): F&O symbols declare an `OI` series. `data.bars` on `<symbol>_OI` returns Kite's open
-  interest (requested with `oi=1`) as a 5-value series, and the ticker's live OI is pushed as a `data.quote` while
-  the series is subscribed. `NSE_INDEX:NIFTY` also declares a sample `CUSTOMONE` series: its bars carry five values
+  interest (requested with `oi=1`). Daily (`1D`) bars stay a flat 5-value series. Intraday bars carry the day's
+  open/high/low/last OI computed from the requested timeframe's candles in the OHLC/volume slots, with the bar's
+  own OI as close: `[t, day_open, day_high, day_low, bar_oi, day_last]`. The ticker's live OI is pushed as a
+  `data.quote` while the series is subscribed, with forming bars in the same shape. `NSE_INDEX:NIFTY` also declares
+  a sample `CUSTOMONE` series: its bars carry five values
   in the OHLCV slots, so one `request.security(syminfo.tickerid + "_CUSTOMONE", "", () => [open, high, low, close,
   volume])` reads all five. The bundled **CustomOne 5 values** indicator plots them. Add more series in
   `EXTRA_SERIES` and serve `<symbol>_<name>`.

@@ -71,6 +71,19 @@ INTERVALS = {
 SECOND_INTERVALS = {"5S": 5, "10S": 10, "15S": 15, "30S": 30, "45S": 45}  # served directly by broker history
 SERVED_INTERVALS = list(INTERVALS)
 HOUR_INTERVALS = {"60minute", "2hour", "3hour", "4hour"}
+
+# Seconds of one bar of every intraday resolution the app can ask for. The live OI cache keeps a
+# day summary per resolution so a forming-bar refresh can be answered without a history call.
+INTRADAY_SECONDS = {}
+for _res, _token in INTERVALS.items():
+    if _res == "1D":
+        continue
+    if _res in SECOND_INTERVALS:
+        INTRADAY_SECONDS[_res] = SECOND_INTERVALS[_res]
+    elif _token.endswith("minute"):
+        INTRADAY_SECONDS[_res] = int(_token[:-len("minute")] or 1) * 60
+    elif _token.endswith("hour"):
+        INTRADAY_SECONDS[_res] = int(_token[:-len("hour")] or 1) * 3600
 HISTORY_DAYS_MAX = {"minute": 10950, "day": 10950}
 
 # Bump only when parse_master_csv's output shape changes; not on every plugin release (the master is 31 MB).
@@ -1154,10 +1167,26 @@ class KiteTransportMixin:
                         if name == "OI":
                             if oi is None:
                                 continue
-                            values = [oi, oi, oi, oi, 0]
+                            values = [oi, oi, oi, oi, 0]  # the plain minute/day caches stay as they were
                             fields = [{"name": "Open Interest", "value": oi},
                                       {"name": "OI day high", "value": t.get("oi_day_high")},
                                       {"name": "OI day low", "value": t.get("oi_day_low")}]
+                            # Per-resolution forming OI bars: day open/high/low/volume from this
+                            # timeframe's ticks, close = the current bucket's OI. Never touches 1D.
+                            live = self.quotes.setdefault(series_ticker, {}).setdefault("oi_live", {})
+                            day = ist_midnight(now)
+                            for res, secs in INTRADAY_SECONDS.items():
+                                bucket = now // secs * secs
+                                st = live.get(res)
+                                if st is None or st["day"] != day:
+                                    live[res] = {"day": day, "first": oi, "high": oi, "low": oi,
+                                                 "last": oi, "bucket": bucket, "close": oi}
+                                else:
+                                    st["high"] = max(st["high"], oi)
+                                    st["low"] = min(st["low"], oi)
+                                    st["last"] = oi
+                                    st["bucket"] = bucket
+                                    st["close"] = oi
                         else:
                             values = self.customone_values(now)
                             fields = [{"name": f"Custom {i + 1}", "value": v} for i, v in enumerate(values)]
@@ -1290,12 +1319,17 @@ class KiteTransportMixin:
         return urllib.parse.quote(datetime.fromtimestamp(ts, TZ_IST).strftime("%Y-%m-%d %H:%M:%S"), safe="")
 
     def _history_one(self, row, interval, frm, to, oi=False, timeout=30):
-        """Price bars, or an OI series ([time, value, value, value, value]) when `oi` is set."""
+        """Price bars; daily OI is a flat 5-value bar, intraday OI carries day OHLCV in one bar.
+
+        For an intraday OI request the day's open/high/low/volume come from that same timeframe's
+        candles: [t, day_first, day_high, day_low, bar_oi, day_last]. 1D keeps [t, oi, oi, oi, oi].
+        """
         token = wire_id(row)
         path = (HISTORY_PATH.format(token=token, interval=interval)
                 + f"?from={self._date_text(frm)}&to={self._date_text(to)}&oi=1")
         data = self._json(path, timeout=timeout)
         out = []
+        raw_oi = {}  # bar time → the last OI value Kite reported for it
         for candle in (data.get("candles") or []):
             if not isinstance(candle, list) or len(candle) < 5:
                 continue
@@ -1318,15 +1352,29 @@ class KiteTransportMixin:
                 continue
             if oi:
                 value = num(candle[6], 0) or 0
-                if out and out[-1][0] == t:
-                    out[-1] = [t, value, value, value, value]
+                if interval == "day":
+                    if out and out[-1][0] == t:
+                        out[-1] = [t, value, value, value, value]
+                    else:
+                        out.append([t, value, value, value, value])
                 else:
-                    out.append([t, value, value, value, value])
+                    raw_oi[t] = value  # same-time candles: the last OI wins
             elif out and out[-1][0] == t:
                 out[-1] = [t, out[-1][1], max(out[-1][2], h), min(out[-1][3], low), c,
                            (out[-1][5] or 0) + v]
             else:
                 out.append([t, o, h, low, c, int(v)])
+        if oi and interval != "day" and raw_oi:
+            by_day = {}
+            for t, value in raw_oi.items():
+                by_day.setdefault(ist_midnight(t), []).append((t, value))
+            for rows in by_day.values():
+                rows.sort()
+                first, last = rows[0][1], rows[-1][1]
+                high = max(value for _, value in rows)
+                low = min(value for _, value in rows)
+                for t, value in rows:
+                    out.append([t, first, high, low, value, last])
         out.sort(key=lambda b: b[0])
         return out
 

@@ -58,7 +58,7 @@ def _ipv4_first_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
 
 socket.getaddrinfo = _ipv4_first_getaddrinfo
 
-PLUGIN_VERSION = "0.9.3"
+PLUGIN_VERSION = "0.9.4"
 # Plugin API 12: 3 = password settings / data folder / prompts / provides, 4 = data.watchlists,
 # 5 = data.events, 6 = extra series (OI) and instrument values (fields), 7 = broker pages (Holdings),
 # 8 = data.symbolInfoChanged, plugin.toast and data.scripts, 9 = tradeTicker (continuous futures),
@@ -1271,7 +1271,16 @@ class Source(CompanyMetaMixin, BseDataMixin, NseDataMixin, Broker):
         if not q:
             return None
         now = self.app_clock_ms() / 1000
-        if resolution == "1D":
+        series = self._series_row(ticker)
+        if series and series[1] == "OI" and resolution != "1D":
+            # Live-forming OI bar in the app's requested timeframe: day OHLCV from that timeframe's
+            # ticks, close = the current bucket's OI. 1D keeps its unchanged day cache below.
+            state = (q.get("oi_live") or {}).get(resolution)
+            if not state or state["day"] != ist_midnight(now):
+                return None
+            stamp = state["bucket"]
+            bar = [stamp, state["first"], state["high"], state["low"], state["close"], state["last"]]
+        elif resolution == "1D":
             bar, stamp = q.get("day"), ist_midnight(now)
         elif resolution == "1":
             bar, stamp = q.get("minute"), now // 60 * 60
