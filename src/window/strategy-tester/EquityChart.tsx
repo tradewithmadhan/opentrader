@@ -32,6 +32,7 @@ import {
   type SeriesMarker,
   type Time,
 } from "lightweight-charts";
+import { removeChart } from "../chart/remove-chart";
 import type { BacktestReport } from "../../backtester/types";
 import { Icon } from "../../components/Icon";
 import { Tooltip } from "../../components/Tooltip";
@@ -258,7 +259,7 @@ export function EquityChart(props: Props) {
       ro.disconnect();
       chart?.unsubscribeCrosshairMove(onCrosshair);
       chart?.unsubscribeClick(onClick);
-      chart?.remove();
+      removeChart(chart);
       chart = null;
     });
   });
