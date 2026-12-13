@@ -89,6 +89,8 @@ HISTORY_DAYS_MAX = {"minute": 10950, "day": 10950}
 # Bump only when parse_master_csv's output shape changes; not on every plugin release (the master is 31 MB).
 MASTER_CACHE_VERSION = 1
 CONTINUOUS_SUFFIX = "1!"  # TradingView-style synthetic futures
+MONTH_CODES = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
+MONTH_LETTERS = "JFMAMJJASOND"
 
 DEFAULT_EXCHANGES = "NSE,BSE,NFO,BFO,CDS,BCD,MCX,NCO,NSE_INDEX,BSE_INDEX,MCX_INDEX,GLOBAL_INDEX"
 
@@ -1442,10 +1444,105 @@ class Broker(KiteBrokerMixin, KiteTransportMixin):
         if bse_idx:
             out.append({"id": f"{Identity.log_prefix}-bse-indices", "name": "BSE Indices",
                         "symbols": [], "sections": [{"name": "BSE Index", "symbols": bse_idx}]})
+        nifty_options = self._nifty_options_watchlist(rows)
+        if nifty_options:
+            out.append(nifty_options)
         with self.lock:
             self._broker_watchlists_day = day
             self._broker_watchlists = out
         return list(out)
+
+    @staticmethod
+    def _option_strike(ticker, expiry):
+        """The strike number in a Kite option ticker, using the expiry to know where it starts.
+
+        Weekly NIFTY tickers use `NIFTY26D1525900CE` (D = December, 15 = day); monthly ones use
+        `NIFTY26DEC25900CE` or `NIFTY2710525900CE`. The expiry tells us which prefix to strip,
+        so we never mistake the date's digits for part of the strike.
+        """
+        base = str(ticker or "").upper()
+        if base.endswith(("CE", "PE")):
+            base = base[:-2]
+        try:
+            when = date.fromisoformat(str(expiry))
+        except (ValueError, TypeError):
+            return None
+        yy, dd = when.strftime("%y"), f"{when.day:02d}"
+        prefixes = (
+            f"NIFTY{yy}{MONTH_LETTERS[when.month - 1]}{dd}",
+            f"NIFTY{yy}{MONTH_CODES[when.month - 1]}",
+            f"NIFTY{yy}{when.month}{dd}",
+            f"NIFTY{yy}{when.month:02d}{dd}",
+        )
+        for prefix in prefixes:
+            if base.startswith(prefix):
+                rest = base[len(prefix):]
+                return int(rest) if rest.isdigit() else None
+        return None
+
+    def _nifty_options_watchlist(self, rows):
+        """Current weekly NIFTY chain: index + continuous future, 30 middle strikes for CE and PE.
+
+        The master is day-stamped and `_master_watchlists` caches this for the day. The current weekly
+        expiry is the first one not in the past; the 30 strikes are centred on the listed chain, so
+        there are 15 below and 15 above its middle.
+        """
+        today = datetime.now(TZ_IST).date()
+        options = []
+        for r in rows:
+            if r.get("exchange") != "NFO" or r.get("type") != "option":
+                continue
+            if str(r.get("name") or "").strip().upper() != "NIFTY":
+                continue
+            ticker = str(r.get("ticker") or "").upper()
+            if not (ticker.endswith("CE") or ticker.endswith("PE")):
+                continue
+            try:
+                expiry = date.fromisoformat(str(r.get("expiry") or ""))
+            except (ValueError, TypeError):
+                continue
+            strike = self._option_strike(ticker, expiry)
+            if strike is not None:
+                options.append((expiry, strike, ticker))
+        if not options:
+            return None
+        expiries = sorted({e for e, _, _ in options})
+        current = next((e for e in expiries if e >= today), expiries[-1])
+        by_strike = {}
+        for expiry, strike, ticker in options:
+            if expiry == current:
+                by_strike.setdefault(strike, set()).add(ticker)
+        strikes = sorted(by_strike)
+        if not strikes:
+            return None
+        mid = len(strikes) // 2
+        chosen = strikes[max(0, mid - 15):mid + 15]
+        calls, puts = [], []
+        for strike in chosen:
+            for ticker in sorted(by_strike[strike]):
+                whole = f"NFO:{ticker}"
+                if ticker.endswith("CE"):
+                    calls.append(whole)
+                else:
+                    puts.append(whole)
+        sections = []
+        index_symbols = []
+        if any(r.get("exchange") == "NSE_INDEX" and str(r.get("symbol") or r.get("ticker") or "").upper() == "NIFTY"
+               for r in rows):
+            index_symbols.append("NSE_INDEX:NIFTY")
+        continuous = f"NFO:NIFTY{CONTINUOUS_SUFFIX}"
+        if continuous in getattr(self.instruments, "continuous", {}):
+            index_symbols.append(continuous)
+        if index_symbols:
+            sections.append({"name": "Index", "symbols": index_symbols})
+        if calls:
+            sections.append({"name": "Call Strike", "symbols": calls[:30]})
+        if puts:
+            sections.append({"name": "Put Strike", "symbols": puts[:30]})
+        if not sections:
+            return None
+        return {"id": f"{Identity.log_prefix}-nifty-options", "name": "Nifty-Options",
+                "symbols": [], "sections": sections}
 
     @staticmethod
     def build_continuous(instruments, rows):

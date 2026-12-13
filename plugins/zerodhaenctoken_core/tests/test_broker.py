@@ -287,5 +287,41 @@ class RealtimeBroker(unittest.TestCase):
         self.assertEqual(len(book["asks"]), 5)
 
 
+class NiftyOptions(unittest.TestCase):
+    def test_watchlist_has_index_continuous_and_30_middle_strikes(self):
+        fake = fake_kite.FakeKite()
+        source = harness.make_broker_source(fake)
+        try:
+            rows = [{"exchange": "NSE_INDEX", "ticker": "NIFTY", "symbol": "NIFTY",
+                     "name": "NIFTY 50", "type": "index"}]
+            for expiry, day in (("2027-12-20", "27D20"), ("2027-12-27", "27D27")):
+                for i in range(40):
+                    strike = 25000 + i * 50
+                    for suffix in ("CE", "PE"):
+                        ticker = f"NIFTY{day}{strike}{suffix}"
+                        rows.append({"exchange": "NFO", "ticker": ticker, "symbol": ticker,
+                                     "name": "NIFTY", "type": "option", "expiry": expiry})
+            source.instruments.rows = rows
+            source.instruments.continuous = {"NFO:NIFTY1!": "NIFTY27D20FUT"}
+            source._broker_watchlists_day = None
+            lists = {w["id"]: w for w in source.broker_watchlists()}
+            wl = lists["zerodha-nifty-options"]
+            self.assertEqual(wl["name"], "Nifty-Options")
+            self.assertEqual(wl["symbols"], [])
+            sections = {s["name"]: s["symbols"] for s in wl["sections"]}
+            self.assertEqual(sections["Index"], ["NSE_INDEX:NIFTY", "NFO:NIFTY1!"])
+            self.assertEqual(len(sections["Call Strike"]), 30)
+            self.assertEqual(len(sections["Put Strike"]), 30)
+            self.assertTrue(all(s.startswith("NFO:NIFTY27D20") and s.endswith("CE")
+                                for s in sections["Call Strike"]))
+            self.assertTrue(all(s.startswith("NFO:NIFTY27D20") and s.endswith("PE")
+                                for s in sections["Put Strike"]))
+            self.assertNotIn("27D27", " ".join(sections["Call Strike"] + sections["Put Strike"]))
+            self.assertEqual(sections["Call Strike"][0], "NFO:NIFTY27D2025250CE")
+            self.assertEqual(sections["Call Strike"][-1], "NFO:NIFTY27D2026700CE")
+        finally:
+            fake.close()
+
+
 if __name__ == "__main__":
     unittest.main()

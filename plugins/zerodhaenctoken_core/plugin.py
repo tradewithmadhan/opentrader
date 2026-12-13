@@ -58,7 +58,7 @@ def _ipv4_first_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
 
 socket.getaddrinfo = _ipv4_first_getaddrinfo
 
-PLUGIN_VERSION = "0.9.4"
+PLUGIN_VERSION = "0.9.5"
 # Plugin API 12: 3 = password settings / data folder / prompts / provides, 4 = data.watchlists,
 # 5 = data.events, 6 = extra series (OI) and instrument values (fields), 7 = broker pages (Holdings),
 # 8 = data.symbolInfoChanged, plugin.toast and data.scripts, 9 = tradeTicker (continuous futures),
@@ -425,7 +425,7 @@ class Source(CompanyMetaMixin, BseDataMixin, NseDataMixin, Broker):
         self.bse_board_sections = []  # BSE board meetings grouped by PURPOSE_NAME
         self._bse_board_day = None
         self.newly_listed_sections = []  # 90 / 180 day listings from the cached listing CSVs
-        self._newly_listed_at = 0.0  # the listing CSVs are day-stamped, so once a day is enough
+        self._newly_listed_at = -1e9  # monotonic() is uptime, not epoch: 0 would skip the first refresh on a fresh boot
         self._continuous_map = {}  # continuous symbol → front contract, to spot a monthly roll
         self._security_list_day = None  # IST day of the price-band CSV already read
         self.band_2_symbols = []
