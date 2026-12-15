@@ -139,6 +139,19 @@ class Stream(unittest.TestCase):
         self.assertEqual(len([a for a in self.fake.ws.actions() if a.get("a") == "mode"]), modes,
                          "the chart switch must not send mode frames")
 
+    def test_first_tick_after_a_restart_keeps_day_volume_out_of_the_minute_bar(self):
+        ticker = "NSE:RELIANCE"
+        self.subscribed(ticker)
+        self.fake.ws.push_ticks([fake_kite.FakeWs.packet_quote(738561, 2500.0, volume=50000)])
+        self.assertTrue(harness.wait_until(lambda: self.source.quotes.get(ticker, {}).get("minute"), 3.0))
+        q = self.source.quotes[ticker]
+        self.assertEqual(q["day"][5], 50000, "the day bar keeps Kite's cumulative volume")
+        self.assertEqual(q["minute"][5], 0, "the first forming minute cannot inherit the whole day")
+
+        self.fake.ws.push_ticks([fake_kite.FakeWs.packet_quote(738561, 2501.0, volume=50010)])
+        self.assertTrue(harness.wait_until(lambda: self.source.quotes[ticker]["minute"][5] == 10, 3.0))
+        self.assertEqual(self.source.quotes[ticker]["minute"][5], 10)
+
     def test_current_daily_bar_is_served_from_the_tick_cache(self):
         self.subscribed("NSE:RELIANCE")
         self.fake.ws.push_ticks([fake_kite.FakeWs.packet_quote(

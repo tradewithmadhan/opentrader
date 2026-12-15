@@ -1107,10 +1107,10 @@ class KiteTransportMixin:
                 volume = t.get("volume") or 0
                 day_start = ist_midnight(now)
                 d = q.get("day")
-                if not d or d[0] != day_start:
+                new_day = not d or d[0] != day_start
+                if new_day:
                     d = [day_start, ohlc.get("open") or price, ohlc.get("high") or price,
                          ohlc.get("low") or price, price, volume]
-                    q["_last_vol"] = 0
                 else:
                     d = list(d)
                     d[2] = max(d[2], ohlc.get("high") or price)
@@ -1118,8 +1118,15 @@ class KiteTransportMixin:
                     d[4], d[5] = price, volume
                 q["day"] = d
                 minute_start = now // 60 * 60
-                delta = max(0, volume - (q.get("_last_vol") or 0))
+                # Kite's volume is cumulative for the day. A fresh cache (plugin restart), a new
+                # trading day or a long stream gap has no baseline: treating the whole cumulative
+                # value as this minute's volume would spike every chart. The history refresh fills
+                # the real volume; subsequent ticks carry only their increment.
+                previous = q.get("_last_vol")
+                stalled = previous is None or new_day or now - (q.get("_last_vol_at") or 0) > 60
+                delta = 0 if stalled else max(0, volume - previous)
                 q["_last_vol"] = volume
+                q["_last_vol_at"] = now
                 m = q.get("minute")
                 if not m or m[0] != minute_start:
                     m = [minute_start, price, price, price, price, delta]
