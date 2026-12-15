@@ -1,3 +1,5 @@
+> **UPSTREAM STATUS:** CLOSED upstream — issue #400 implemented in `da57f674` (plugin can invalidate cached symbol info; the 1-hour window copy expiry was kept by design).
+
 # Let a plugin reset its cached symbol info when it decides (drop the 1-hour TTL)
 
 Status: **FILED and corrected** as https://github.com/deepentropy/opentrader/issues/400 (24/11/2026). The original

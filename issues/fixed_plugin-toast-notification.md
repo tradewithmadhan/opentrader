@@ -1,3 +1,5 @@
+> **UPSTREAM STATUS:** CLOSED upstream — issue #401 implemented in `1079a49a` as the Plugin API 8 `plugin.toast` notification with optional sound.
+
 # Feature request — non-blocking toast notifications from a plugin, with sound
 
 Status: **FILED** as https://github.com/deepentropy/opentrader/issues/401 (24/11/2026) as a feature request, using

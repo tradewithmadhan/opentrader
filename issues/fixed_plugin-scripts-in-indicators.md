@@ -1,3 +1,5 @@
+> **UPSTREAM STATUS:** CLOSED upstream — issue #402 implemented in `7e17dd04` as Plugin API 8 `data.scripts`; plugin scripts appear in Indicators like plugin watchlists.
+
 # Feature request — plugin-provided scripts in Indicators, like plugin watchlists
 
 Status: **FILED** as https://github.com/deepentropy/opentrader/issues/402 (24/11/2026) as a feature request, using

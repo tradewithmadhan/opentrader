@@ -1,3 +1,5 @@
+> **UPSTREAM STATUS:** CLOSED upstream — issue #409 fixed in `c6cfeb57` (symbols asked for before their plugin connected are re-requested when the plugin attaches). Adopted in this fork.
+
 # Intraday chart stays empty when the symbol's session was resolved before the data plugin connected
 
 Status: **FILED** as https://github.com/deepentropy/opentrader/issues/409 (25/11/2026), on the user's explicit instruction. Do not make further changes to the live issue without the user's instruction.

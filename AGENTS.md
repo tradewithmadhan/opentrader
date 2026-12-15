@@ -104,6 +104,10 @@ matter to this fork. `FORK_OVERVIEW.md` records what is in the fork and why each
 - Back up once a change is confirmed working on the chart: copy `<name>.js` to `<name>_backup.js`.
 - Keep only the previous backup: the next accepted change replaces it (one backup per indicator, never a growing set).
 - No spaces in file names: use `_` (`MadhaN_Pivot_Study.js`, and its `MadhaN_Pivot_Study_backup.js`).
+- Any test/debug indicator created while investigating (repros, probes, throwaway checks) **must** use the
+  `Test_` prefix in both its file name (`Test_<Name>.js`) and its script title, e.g. `Test_Linefill_Debug` —
+  so test scripts are instantly recognisable (and deletable) in the app's script list and in `indicators/`.
+  Never give a test script a plain indicator name; rename it with the prefix if it starts life as a scratch copy.
 
 ## Plugins in `plugins/`
 

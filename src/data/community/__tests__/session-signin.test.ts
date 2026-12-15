@@ -46,7 +46,9 @@ vi.mock("@tauri-apps/api/event", () => ({ emit: async () => {}, listen: async ()
 
 import { me, signIn, signingIn } from "../session";
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
+// Two macrotasks: the sign-in awaits crypto.subtle and the loopback listen before it opens the browser; one tick is
+// not enough on a loaded machine (the extra turn is harmless where one would do).
+const tick = () => new Promise((r) => setTimeout(() => setTimeout(r, 0), 0));
 const stateOf = (url: string) => new URL(url).searchParams.get("state");
 
 describe("sign-in in the browser", () => {
