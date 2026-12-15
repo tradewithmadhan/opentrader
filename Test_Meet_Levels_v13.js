@@ -1,5 +1,5 @@
 /*
- * Meet Levels — OakScript port of the VolPulseChart "Meet" overlay (openalgo_madhan).
+ * Test Meet Levels v13 — OakScript port of the VolPulseChart "Meet" overlay (openalgo_madhan).
  *
  * For each strike around ATM, one synthetic candle series is drawn on the spot chart:
  *
@@ -62,7 +62,7 @@
  * also below/above the chart (index/spot) candle on the same bar. With "Current day only" on,
  * signals are scanned/shown for today only (both placements).
  */
-indicator("Meet Levels", { shorttitle: "Meet", overlay: true, precision: 2, max_boxes_count: 1200, max_labels_count: 500 });
+indicator("Test Meet Levels v13", { shorttitle: "Meet", overlay: true, precision: 2, max_boxes_count: 1200, max_labels_count: 500 });
 
 const index = input.string("NIFTY", "Index (root)", { group: "Chain" });
 const expiry = input.string("26D15", "Expiry token", { group: "Chain", tooltip: "Weekly: YYD + day (e.g. 26D15), monthly: YYMMM (e.g. 26DEC). Must match the symbol format of the data plugin." });

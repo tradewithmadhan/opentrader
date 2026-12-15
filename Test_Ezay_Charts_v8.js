@@ -1,5 +1,5 @@
 /*
- * Ezay Charts — copy of Option Side Switcher (CE↔PE), extended with chain info.
+ * Test Ezay Charts v8 — copy of Option Side Switcher (CE↔PE), extended with chain info.
  *
  * Draws the opposite side on an option chart: CE → PE, PE → CE. The chart symbol decides which contract is
  * requested. Blue-based candles mark an opposite call, red-based an opposite put; the Show Opposite Side input
@@ -33,7 +33,7 @@
  * and whose close is the close-based value.
  */
 
-indicator("Ezay Charts", { shorttitle: "Ezay Charts", overlay: true, precision: 2, max_boxes_count: 3000, max_labels_count: 100, max_lines_count: 2000 });
+indicator("Test Ezay Charts v8", { shorttitle: "Test Ezay Charts v8", overlay: true, precision: 2, max_boxes_count: 3000, max_labels_count: 100, max_lines_count: 2000 });
 
 const show = input.bool(false, "Show Opposite Side");
 const showInfo = input.bool(true, "Show Chain Info");
