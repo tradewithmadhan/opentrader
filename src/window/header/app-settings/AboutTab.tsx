@@ -93,7 +93,6 @@ function OpenSourceNotices() {
         </div>
       </div>
       <div class="app-settings-about-notice">OpenTrader also includes other open-source components, mostly under the MIT, BSD and Apache 2.0 licences.</div>
->>>>>>> 1a5d9b3c (Own icons, colour tokens and open-source notices)
     </div>
   );
 }
