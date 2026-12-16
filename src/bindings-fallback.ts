@@ -792,6 +792,7 @@ export const commands: {
   readFiling(symbol: string, accn: string, section: string | null, offset: number | null): Promise<CommandResult<FilingText>>;
   marketPassSet(pass: string | null, exp: number | null): void;
   marketPassResume(): void;
+  marketTierNow(): Promise<MarketTier>;
   readNoteImage(name: string): Promise<CommandResult<string>>;
   openSnapshot(pngBase64: string): Promise<CommandResult<void>>;
   pluginsStatus(): Promise<PluginsStatus>;
@@ -892,6 +893,7 @@ export const commands: {
   readFiling(symbol: string, accn: string, section: string | null, offset: number | null): Promise<CommandResult<FilingText>>;
   marketPassSet(pass: string | null, exp: number | null): void;
   marketPassResume(): void;
+  marketTierNow(): Promise<MarketTier>;
   readNoteImage(name: string): Promise<CommandResult<string>>;
   openSnapshot(pngBase64: string): Promise<CommandResult<void>>;
   pluginsStatus(): Promise<PluginsStatus>;
